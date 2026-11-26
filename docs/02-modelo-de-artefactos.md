@@ -24,6 +24,7 @@ versionada junto al código.
       specs/             Deltas ADDED / MODIFIED / REMOVED
       tasks.md
       log.md
+      evidence.md        (Nivel 2+)
   /archive               Cambios cerrados o abandonados (solo lectura)
 ```
 
@@ -45,6 +46,7 @@ mantiene su propio `/spec` y existe una carpeta o repositorio compartido
 | `design.md` | Enfoque técnico, alternativas, puertos/adaptadores, datos, migraciones, idempotencia, seguridad, observabilidad y rollback. | 2+ | Antes de codificar |
 | `tasks.md` | Tareas atómicas (1 tarea = 1 commit/PR revisable) con requisito, verificación, dependencias, asignable y estado. | 1+ | Durante la ejecución |
 | `log.md` | Decisiones menores, supuestos, deuda (`DONE_WITH_CONCERNS`), desviaciones o motivo de abandono. | 1+ | Ejecución y cierre |
+| `evidence.md` | Prueba del cierre: candidato congelado, puertas, matriz de aceptación, revisión, riesgo observado y unificación. | 2+ | Revisión y cierre |
 | `decisions/NNNN.md` | ADR inmutable: contexto, decisión, alternativas, consecuencias. | 2+ | Por decisión relevante |
 | `ROADMAP.md` y `/product` | Fases con objetivos verificables, brief y PRD. | 2–3 | Inicio y fin de fase |
 

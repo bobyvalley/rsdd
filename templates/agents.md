@@ -25,6 +25,8 @@ Antes de proponer o editar código:
   diseñar o codificar (Paso 3). Nunca inventes requisitos.
 - En Nivel 2+, **no escribas código de producción** hasta recibir aprobación
   humana explícita de `proposal.md`, `design.md` y los deltas (Paso 6).
+- En Nivel 2+, completa `evidence.md` con candidato, matriz de aceptación,
+  hallazgos y riesgo observado antes de cerrar.
 - Si un cambio Nivel 0–1 revela riesgos de Nivel 2, detente y solicita
   reescalado inmediato.
 - Ejecuta una tarea de `tasks.md` cada vez y corre todas las puertas
@@ -62,9 +64,10 @@ Devuelve siempre:
 1. Estado de la tarea: `DONE` | `DONE_WITH_CONCERNS` | `NEEDS_CONTEXT` |
    `BLOCKED`.
 2. Resultado de puertas deterministas (comandos ejecutados y estado).
-3. Cambios realizados en archivos y actualización aplicada en `tasks.md`,
+3. Referencia a `evidence.md` y a la matriz de aceptación (Nivel 2+).
+4. Cambios realizados en archivos y actualización aplicada en `tasks.md`,
    `log.md` o `STATE.md`.
-4. Si necesitas decisión humana, usa el formato: contexto (1 línea) + pregunta
+5. Si necesitas decisión humana, usa el formato: contexto (1 línea) + pregunta
    concreta + 2–3 opciones con recomendación.
 
 ## 7. Comandos de verificación del proyecto

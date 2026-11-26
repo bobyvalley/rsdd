@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Agentes
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 000-fundacion-rsdd)
+Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
 
 ## 1. Propósito y fronteras
 
@@ -133,6 +133,28 @@ evidencia.
   - Then incluye estado, puertas ejecutadas, archivos modificados y siguiente
     acción
 
+### [AGT-R07] Supuestos y decisiones del agente con evidencia
+
+Descripción: el agente registra en `log.md` o en la evidencia los supuestos
+materiales que adopta, con evidencia, riesgo y reversibilidad. Si el supuesto
+afecta a producto, datos, API, seguridad o es irreversible, se detiene y pregunta
+antes de continuar.
+
+- Escenario: supuesto interno
+  - Given una decisión de implementación reversible dentro del alcance
+  - When el agente la adopta
+  - Then la registra como decisión menor con evidencia
+
+- Escenario: supuesto de producto
+  - Given un comportamiento no especificado que afecta al usuario
+  - When el agente lo detecta
+  - Then reporta `NEEDS_CONTEXT` y no implementa el supuesto
+
+- Escenario: supuesto desmentido
+  - Given un supuesto registrado que la verificación invalida
+  - When se detecta
+  - Then se actualiza la evidencia, se corrige el plan y se informa del impacto
+
 ## 3. Invariantes
 
 - [INV-01] Ningún agente aprueba su propio trabajo.
@@ -142,6 +164,9 @@ evidencia.
   aprobación.
 - [INV-04] Ningún agente introduce secretos, credenciales o datos reales.
 - [INV-05] Ningún agente inventa requisitos de producto.
+- [INV-06] Ningún supuesto material queda sin evidencia, riesgo y decisión.
+- [INV-07] Ningún supuesto de producto, datos, API o seguridad se implementa sin
+  aclaración humana.
 
 ## 4. Requisitos no funcionales (RNF)
 
@@ -165,3 +190,4 @@ evidencia.
 | Cambio | Fecha | Resumen |
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del protocolo de agentes |
+| 001-evidencia-ejecutable | 2026-11-26 | Supuestos del agente con evidencia |

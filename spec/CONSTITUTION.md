@@ -62,6 +62,8 @@ R-SDD a sí mismo.
   ```
 
 - Coherencia entre spec, docs, plantillas, ejemplo y scripts.
+- Nivel 2+ exige `evidence.md` con candidato congelado, matriz de aceptación,
+  hallazgos y riesgo observado.
 - `CHANGELOG.md` actualizado si cambia el comportamiento del método.
 - `VERSION` actualizado en cada release.
 - Sin enlaces relativos rotos en los documentos modificados.
@@ -99,6 +101,8 @@ R-SDD a sí mismo.
 - [ ] Requisitos y escenarios actualizados en la spec normativa.
 - [ ] Docs, plantillas y ejemplo coherentes.
 - [ ] `rsdd_check.py` en verde para `spec` y `examples/minimal/spec`.
+- [ ] `evidence.md` completo en Nivel 2+ (candidato, matriz, hallazgos y riesgo observado).
+- [ ] Spec viva y `STATE.md` con sincronización declarada.
 - [ ] `CHANGELOG.md` y `VERSION` actualizados si aplica.
 - [ ] Cambio fusionado y archivado; `STATE.md` actualizado.
 - [ ] Sin secretos, datos reales ni enlaces rotos.

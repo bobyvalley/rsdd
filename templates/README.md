@@ -19,6 +19,7 @@ apliquen a tu nivel.
 | [`design.md`](design.md) | `spec/changes/<id>/design.md` | 2+ | Diseño técnico y rollback |
 | [`tasks.md`](tasks.md) | `spec/changes/<id>/tasks.md` | 1+ | Tareas trazadas |
 | [`log.md`](log.md) | `spec/changes/<id>/log.md` | 1+ | Decisiones, deuda y cierre |
+| [`evidence.md`](evidence.md) | `spec/changes/<id>/evidence.md` | 2+ | Candidato, matriz de aceptación, revisión, riesgo observado y unificación |
 | [`adr.md`](adr.md) | `spec/decisions/NNNN-slug.md` | 2+ | Decisión de arquitectura inmutable |
 | [`postmortem.md`](postmortem.md) | `spec/archive/YYYYMMDD-hotfix-slug/postmortem.md` | Hotfix | Reconciliación en 24–48 h |
 | [`agents.md`](agents.md) | `AGENTS.md` (raíz) | Todos | Protocolo para agentes |
@@ -31,8 +32,10 @@ apliquen a tu nivel.
    `spec/specs/<dominio>/spec.md`.
 3. Para cada cambio Nivel 1+, crea `spec/changes/<id>/` y copia `proposal.md`,
    `tasks.md` y `log.md`.
-4. Para Nivel 2+, añade `design.md` y los deltas con `delta-spec.md`.
-5. Al cerrar, fusiona los deltas en la spec viva y archiva el cambio.
+4. Para Nivel 2+, añade `design.md`, los deltas con `delta-spec.md` y
+   `evidence.md`.
+5. Al cerrar, completa la evidencia, fusiona los deltas en la spec viva y archiva
+   el cambio.
 
 También puedes usar el inicializador:
 
@@ -47,6 +50,7 @@ También puedes usar el inicializador:
 ## Reglas
 
 - Las plantillas son la forma canónica de los artefactos.
+- `evidence.md` es obligatorio en Nivel 2+ y recomendado en Nivel 1.
 - No añadas secciones obligatorias sin actualizar la spec normativa.
 - Mantén las plantillas en Markdown puro: sin dependencias, sin HTML complejo.
 - Si una plantilla y una spec normativa se contradicen, manda la spec; es un bug

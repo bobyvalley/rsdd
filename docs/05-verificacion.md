@@ -44,11 +44,13 @@ Cada escenario Given/When/Then debe corresponder al menos a:
 - un test automatizado, o
 - una comprobación manual documentada, si no es automatizable.
 
-La matriz implícita es:
+La matriz explícita vive en `evidence.md` (Nivel 2+) o en `log.md` (Nivel 1):
 
 ```text
-Requisito → Tarea → Prueba / comprobación
+Requisito → Tarea → Prueba / comprobación → Evidencia
 ```
+
+Cada fila debe permitir responder: ¿qué se comprobó, con qué y con qué resultado?
 
 ### Cómo distribuir los tests
 
@@ -88,6 +90,18 @@ No audita contra "lo que parece bien" ni contra preferencias personales.
 - El revisor puede consultar el diseño, pero no debe reescribir la
   implementación.
 
+### Hallazgos trazables
+
+Cada hallazgo tiene ID, severidad, criterio, evidencia y disposición (`fixed`,
+`accepted` o `rejected`). Un hallazgo sin evidencia no bloquea; un riesgo aceptado
+requiere aprobación humana. La evidencia se registra en `evidence.md` y no se
+reescribe después de la revisión sin repetirla.
+
+### Candidato congelado
+
+La revisión se hace sobre un commit, hash o referencia reproducible. Si el
+candidato cambia, la evidencia y el veredicto dejan de ser válidos.
+
 ### Qué busca la revisión
 
 - ¿El cambio cumple todos los requisitos y escenarios?
@@ -102,6 +116,7 @@ No audita contra "lo que parece bien" ni contra preferencias personales.
 - [ ] Capa 1 en verde (todas las puertas).
 - [ ] Capa 2 completa (escenarios y RNF verificados).
 - [ ] Capa 3 completada (revisión independiente).
+- [ ] `evidence.md` completo en Nivel 2+.
 - [ ] Desviaciones y deuda en `log.md`.
 - [ ] Deltas fusionados en `/spec/specs/`.
 - [ ] Cambio movido a `/spec/archive/`.

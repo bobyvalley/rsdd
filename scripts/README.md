@@ -37,7 +37,9 @@ Comprueba:
 - archivos base (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md`);
 - requisitos con ID y escenarios Given/When/Then en specs vivas;
 - propuestas con clasificación A–E y nivel;
-- `design.md` y deltas en Nivel 2+;
+- `design.md`, deltas y `evidence.md` en Nivel 2+;
+- secciones de evidencia y matriz de aceptación;
+- sincronización declarada en specs vivas y `STATE.md`;
 - tareas con `Cubre:` y `Verificación:`;
 - preguntas abiertas en propuestas `APPROVED`;
 - cambios `MERGED` que siguen en `changes/` (aviso).

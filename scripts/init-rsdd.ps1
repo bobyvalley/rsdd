@@ -95,6 +95,7 @@ Cada cambio vive en ``spec/changes/<NNN-slug>/`` con:
 - ``log.md`` (Nivel 1+)
 - ``design.md`` (Nivel 2+)
 - ``specs/<dominio>/spec.md`` (deltas, Nivel 2+)
+- ``evidence.md`` (Nivel 2+)
 
 Usa las plantillas de ``templates/``. Al cerrar, fusiona los deltas, mueve la
 carpeta a ``spec/archive/`` y actualiza ``spec/STATE.md``.
@@ -150,7 +151,7 @@ Write-Host "Siguientes pasos:"
 Write-Host "  1. Rellena spec/CONSTITUTION.md, spec/PROJECT.md, spec/STATE.md y AGENTS.md."
 Write-Host "  2. Crea una spec viva por dominio en spec/specs/<dominio>/spec.md."
 Write-Host "  3. Clasifica el primer trabajo con los ejes A-E."
-Write-Host "  4. Ejecuta el primer cambio Nivel 2 (esqueleto andante) y define las puertas en CI."
+Write-Host "  4. Ejecuta el primer cambio Nivel 2 (esqueleto andante), define las puertas en CI y completa evidence.md."
 Write-Host ""
 Write-Host "Validacion:"
 Write-Host "  python scripts/rsdd_check.py --spec-dir `"$specDir`""

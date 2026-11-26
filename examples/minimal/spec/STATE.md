@@ -1,6 +1,7 @@
 # STATE — Turnos
 
 Última actualización: 2026-11-26 18:40 por Ana (producto)
+Última sincronización de specs: 2026-11-26 (001-bloqueo-de-cuenta)
 Modo de trabajo: Secuencial
 Fase actual (ROADMAP): N/A
 

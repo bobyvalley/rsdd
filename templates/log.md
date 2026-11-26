@@ -22,6 +22,7 @@ Estado final del cambio: [IN_PROGRESS | MERGED | ABANDONED]
 
 ## Evidencia de cierre
 
+- Expediente: [`evidence.md`] (Nivel 2+).
 - Puertas Capa 1: [comandos y resultado].
 - Capa 2: [escenarios verificados].
 - Capa 3: [revisor y resultado].

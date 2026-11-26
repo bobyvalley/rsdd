@@ -10,6 +10,20 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.2.0] — 2026-11-26
+
+### Añadido
+
+- Expediente de evidencia `evidence.md` obligatorio en Nivel 2+.
+- Candidato congelado y matriz de aceptación criterio → verificación → evidencia.
+- Riesgo observado y reescalado al cerrar; el nivel nunca baja.
+- Hallazgos de revisión con ID, evidencia y disposición.
+- Registro de supuestos del agente con riesgo y evidencia.
+- Sincronización declarada en specs vivas y `STATE.md`.
+- Nuevo manual `docs/12-evidencia-ejecutable.md`.
+- Validación estructural ampliada en `scripts/rsdd_check.py`.
+- Ejemplo mínimo actualizado con evidencia y riesgo observado.
+
 ## [0.1.0] — 2026-11-26
 
 ### Añadido

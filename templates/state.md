@@ -3,6 +3,7 @@
 # STATE — Estado actual del proyecto
 
 Última actualización: [YYYY-MM-DD HH:MM] por [Persona o Agente]
+Última sincronización de specs: [YYYY-MM-DD (NNN-slug)]
 Modo de trabajo: [Secuencial | Concurrente (índice ligero)]
 Fase actual (ROADMAP): [Fase X — Nombre / N/A]
 

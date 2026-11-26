@@ -14,6 +14,8 @@ Este repositorio sigue R-SDD. La especificación normativa vive en `/spec`.
 - Nivel 1+: trabaja dentro de `spec/changes/<id>/`.
 - Nivel 2+: no escribas código de producción sin aprobación humana de propuesta,
   diseño y deltas.
+- Nivel 2+: completa `evidence.md` con candidato, matriz, hallazgos y riesgo
+  observado antes de cerrar.
 - Una tarea cada vez; ejecuta las puertas antes de marcar `DONE`.
 - No modifiques specs ni tests de aceptación para hacer pasar una prueba.
 - No introduzcas secretos ni datos reales.
@@ -31,4 +33,4 @@ gitleaks detect
 ## Salida
 
 Reporta `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT` o `BLOCKED`, con puertas
-ejecutadas, archivos modificados y siguiente acción.
+ejecutadas, referencia a `evidence.md`, archivos modificados y siguiente acción.

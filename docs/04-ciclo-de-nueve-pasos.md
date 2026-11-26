@@ -113,14 +113,18 @@ aceptación ni la spec. Si falla 2–3 veces seguidas, se escala (`BLOCKED`).
 
 **Salida.** Tareas `DONE` o `DONE_WITH_CONCERNS`, con evidencia de puertas.
 
+En Nivel 2+, el expediente `evidence.md` se rellena durante la ejecución, no al
+final: candidato, puertas, matriz de aceptación, supuestos y riesgo observado.
+
 ## Paso 8 — Verificar
 
 **Actividad.** Tres capas secuenciales:
 
 1. **Capa 1**: todas las puertas deterministas en verde.
-2. **Capa 2**: todos los escenarios Given/When/Then y RNF pasan.
+2. **Capa 2**: todos los escenarios Given/When/Then y RNF pasan, con fila en la
+   matriz de aceptación y evidencia reproducible.
 3. **Capa 3**: revisión independiente (humano o agente revisor sin contexto de
-   implementación).
+   implementación) sobre un candidato congelado y con hallazgos trazables.
 
 **Regla de paso.** Si una capa falla, no se avanza a la siguiente.
 
@@ -133,9 +137,10 @@ aceptación ni la spec. Si falla 2–3 veces seguidas, se escala (`BLOCKED`).
 1. Compara plan y resultado.
 2. Registra desviaciones y deuda en `log.md`.
 3. Fusiona los deltas en `/spec/specs/`.
-4. Mueve el cambio a `/spec/archive/`.
-5. Actualiza `STATE.md`.
-6. Actualiza `CHANGELOG.md` si el cambio afecta al método o a una versión.
+4. Completa la evidencia: candidato, matriz, hallazgos, riesgo observado y unificación.
+5. Mueve el cambio a `/spec/archive/`.
+6. Actualiza `STATE.md` y la fecha de sincronización de las specs vivas.
+7. Actualiza `CHANGELOG.md` si el cambio afecta al método o a una versión.
 
 **Regla de paso.** El Paso 9 es **innegociable**. Es el que más se olvida y el
 que sostiene el método.

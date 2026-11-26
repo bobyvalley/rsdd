@@ -1,7 +1,7 @@
 # PROJECT — R-SDD
 
 Tipo de proyecto: Producto metodológico (especificación + manual + kit)
-Responsable de producto: [Pendiente de asignar]
+Autor y responsable de producto: Roberto Lavalle
 Repositorio: `bobyvalley/rsdd`
 
 ## 1. Problema y usuarios

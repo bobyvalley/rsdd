@@ -12,6 +12,12 @@
 | **Reescalado** | Promoción de nivel al detectar un riesgo no previsto durante el cambio. | "Cambio de alcance" | metodologia |
 | **Puerta determinista** | Comprobación automática y reproducible que no depende de opinión. | "Check", "test" (no todos los tests son puertas) | verificacion |
 | **Capa 1/2/3** | Niveles de verificación: determinista, trazabilidad y revisión independiente. | "Fases de test" | verificacion |
+| **Expediente de evidencia** | `evidence.md`: prueba del cierre con candidato, matriz, revisión, riesgo observado y unificación. | "Resumen de tests" | verificacion |
+| **Candidato congelado** | Commit, diff o referencia inmutable sobre la que se hace la revisión. | "Última versión" | verificacion |
+| **Matriz de aceptación** | Tabla criterio → verificación → evidencia reproducible. | "Lista de tests" | verificacion |
+| **Riesgo observado** | Reevaluación A–E con el diff final; solo puede mantener o subir el nivel. | "Riesgo real" | metodologia |
+| **Hallazgo de revisión** | Problema con ID, severidad, evidencia y disposición (`fixed`, `accepted`, `rejected`). | "Comentario" | verificacion |
+| **Sincronización de spec** | Fecha y cambio que confirman que una spec viva está fusionada y fresca. | "Última edición" | artefactos |
 | **DONE** | Tarea completada y verificada contra criterios y puertas. | "Terminado" sin evidencia | agentes |
 | **DONE_WITH_CONCERNS** | Completada con deuda, riesgo o supuesto que un humano debe revisar. | "Terminado pero..." | agentes |
 | **NEEDS_CONTEXT** | Detenida por falta de información de producto o negocio. | "Bloqueada" (es distinto) | agentes |

@@ -8,7 +8,7 @@ R-SDD produciría.
 
 - Una spec viva real de un dominio (`auth`) con requisitos y escenarios.
 - Un cambio Nivel 2 con **override por seguridad** (E=2) aunque la suma sea 4.
-- Propuesta, diseño, tareas, log, delta y ADR.
+- Propuesta, diseño, tareas, log, evidencia, delta y ADR.
 - Cierre completo: deltas fusionados, cambio archivado y `STATE.md` actualizado.
 - Un `AGENTS.md` listo para que un agente retome el trabajo.
 
@@ -31,6 +31,7 @@ examples/minimal/
         ├── design.md
         ├── tasks.md
         ├── log.md
+        ├── evidence.md
         └── specs/auth/spec.md     (delta ADDED AUTH-R03)
 ```
 

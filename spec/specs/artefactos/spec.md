@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Artefactos
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 000-fundacion-rsdd)
+Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
 
 ## 1. Propósito y fronteras
 
@@ -148,13 +148,63 @@ cambio de formato obligatorio exige actualizar plantilla, spec, docs y ejemplo.
   - When se añade a la plantilla
   - Then se marca como opcional y no rompe artefactos existentes
 
+### [ART-R09] Expediente de evidencia
+
+Descripción: todo cambio Nivel 2+ incluye `evidence.md` con identidad del cambio,
+candidato congelado, puertas deterministas, matriz de aceptación, revisión
+independiente, decisiones y supuestos, riesgo observado y unificación. En Nivel 1
+es recomendado; en Nivel 0 no se exige.
+
+- Escenario: cierre Nivel 2 completo
+  - Given un cambio Nivel 2 con tareas ejecutadas
+  - When se prepara para revisión y cierre
+  - Then `evidence.md` contiene las ocho secciones obligatorias y referencia el
+    candidato revisado
+
+- Escenario: evidencia ausente
+  - Given un cambio Nivel 2 sin `evidence.md`
+  - When se intenta cerrar
+  - Then el cierre se rechaza y el validador lo reporta
+
+- Escenario: candidato cambiado
+  - Given una evidencia que referencia un candidato
+  - When el commit o el diff cambia después de la revisión
+  - Then la evidencia queda invalidada y se repite la revisión
+
+### [ART-R10] Frescura de specs vivas y estado
+
+Descripción: cada spec viva declara `Última sincronización: fecha (cambio)`.
+`STATE.md` declara `Última sincronización de specs: fecha (cambio)`. Al cerrar, el
+expediente de evidencia referencia la spec sincronizada.
+
+- Escenario: cierre con fusión
+  - Given un cambio que modifica una spec viva
+  - When se ejecuta el Paso 9
+  - Then la spec y `STATE.md` actualizan su fecha y cambio de sincronización
+
+- Escenario: spec sin sincronización
+  - Given una spec viva sin declaración de sincronización
+  - When se ejecuta el validador
+  - Then se reporta el defecto estructural
+
+- Escenario: referencia de spec
+  - Given un cambio Nivel 2 con evidencia
+  - When se revisa el expediente
+  - Then la evidencia identifica la spec o deltas contra los que se revisó
+
 ## 3. Invariantes
 
 - [INV-01] Ninguna spec viva contiene requisitos del futuro sin fusionar.
-- [INV-02] Ningún cambio se archiva sin `log.md`.
+- [INV-02] Ningún cambio se archiva sin `log.md`; en Nivel 2+ tampoco sin
+  `evidence.md`.
 - [INV-03] Ningún requisito se queda sin ID estable.
 - [INV-04] Ninguna tarea existe sin requisito y verificación.
 - [INV-05] Ninguna ADR se edita después de aceptada.
+- [INV-06] Ningún cambio Nivel 2+ se cierra sin expediente de evidencia.
+- [INV-07] Ninguna spec viva se considera sincronizada sin fecha y cambio de
+  referencia.
+- [INV-08] Ningún expediente de evidencia es válido si el candidato cambió
+  después de la revisión.
 
 ## 4. Requisitos no funcionales (RNF)
 
@@ -172,9 +222,11 @@ cambio de formato obligatorio exige actualizar plantilla, spec, docs y ejemplo.
 - Consume: estados de tarea de `spec/specs/agentes/spec.md`.
 - Consume: checklist de cierre de `spec/specs/verificacion/spec.md`.
 - Expone: estructura y formatos usados por `templates/` y `scripts/rsdd_check.py`.
+- Expone: contrato de `templates/evidence.md` y `spec/changes/<id>/evidence.md`.
 
 ## 6. Historial de cambios
 
 | Cambio | Fecha | Resumen |
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del modelo de artefactos |
+| 001-evidencia-ejecutable | 2026-11-26 | Evidencia obligatoria y frescura de specs |

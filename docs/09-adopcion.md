@@ -25,8 +25,8 @@ El resto se activa cuando el riesgo lo pida.
 - [ ] Crear `STATE.md` y `AGENTS.md`.
 - [ ] Identificar dominios y crear sus specs vivas vacías con propósito.
 - [ ] Clasificar el primer trabajo con los ejes A–E.
-- [ ] Ejecutar el primer cambio Nivel 2: **esqueleto andante** + puertas
-      deterministas en CI.
+- [ ] Ejecutar el primer cambio Nivel 2: **esqueleto andante**, puertas
+      deterministas en CI y `evidence.md` completo.
 - [ ] Definir el comando de verificación del proyecto.
 
 ## 3. Checklist: proyecto existente (brownfield)
@@ -61,6 +61,7 @@ El resto se activa cuando el riesgo lo pida.
 
 - Elegir un cambio con decisión técnica o impacto en usuarios.
 - Escribir propuesta, aclarar, diseñar, planificar, aprobar, ejecutar y cerrar.
+- Completar `evidence.md` durante la ejecución, no al final.
 - Revisar qué resultó útil y qué sobró.
 
 ### Semana 3 — Ajuste

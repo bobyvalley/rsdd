@@ -47,6 +47,7 @@
 - [x] Capa 1 (puertas deterministas) en verde
 - [x] Capa 2 (todos los escenarios Given/When/Then y RNF verificados)
 - [x] Capa 3 (revisión independiente completada)
+- [x] `evidence.md` completo (Nivel 2+)
 - [x] Desviaciones registradas en `log.md`
 - [x] Deltas fusionados en `/spec/specs/`
 - [x] Carpeta movida a `/spec/archive/001-bloqueo-de-cuenta`

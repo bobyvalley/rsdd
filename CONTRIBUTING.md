@@ -1,7 +1,12 @@
 # Contribuir a R-SDD
 
-Gracias por querer mejorar R-SDD. Este repositorio aplica su propio método: los
-cambios de método se tramitan como cambios R-SDD en `spec/changes/`.
+Gracias por querer mejorar R-SDD. Esta es una metodología **abierta**, creada
+por **Roberto Lavalle** para que **todo el mundo pueda utilizarla** libremente.
+Cualquier crítica, objeción o propuesta de mejora es bienvenida: cuestionar las
+reglas con casos reales es la mejor forma de hacer evolucionar el método.
+
+Este repositorio aplica su propio método: los cambios de método se tramitan como
+cambios R-SDD en `spec/changes/`.
 
 ## Principios de contribución
 
@@ -32,7 +37,8 @@ cambios de método se tramitan como cambios R-SDD en `spec/changes/`.
    python scripts/rsdd_check.py --spec-dir examples/minimal/spec
    ```
 
-7. Cierra el cambio: fusiona deltas, actualiza `STATE.md`, mueve la carpeta a
+7. Cierra el cambio: completa `evidence.md`, fusiona deltas, actualiza las fechas
+   de sincronización de las specs y `STATE.md`, mueve la carpeta a
    `spec/archive/` y actualiza `CHANGELOG.md` si procede.
 
 ## Convención de nombres
@@ -71,6 +77,7 @@ Un cambio de método debe pasar:
 - [ ] Spec normativa actualizada con escenarios verificables.
 - [ ] Docs y plantillas coherentes.
 - [ ] Ejemplo actualizado si cambia el formato.
+- [ ] `evidence.md` completo en Nivel 2+ (matriz, hallazgos, riesgo observado).
 - [ ] `python scripts/rsdd_check.py --spec-dir spec --strict` en verde.
 - [ ] Revisión independiente contra spec, no contra preferencias.
 

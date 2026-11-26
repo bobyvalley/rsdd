@@ -24,6 +24,7 @@ verificación. Si superas 15–20 tareas, divide el cambio.
 - [ ] Capa 1 (puertas deterministas) en verde
 - [ ] Capa 2 (todos los escenarios Given/When/Then y RNF verificados)
 - [ ] Capa 3 (revisión independiente completada)
+- [ ] `evidence.md` completo (Nivel 2+)
 - [ ] Desviaciones registradas en `log.md`
 - [ ] Deltas fusionados en `/spec/specs/`
 - [ ] Carpeta movida a `/spec/archive/[NNN-slug]`

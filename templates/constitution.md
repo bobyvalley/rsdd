@@ -73,5 +73,6 @@
 - [ ] Criterios Given/When/Then verificados.
 - [ ] Puertas de Capa 1 en verde.
 - [ ] Revisión independiente completada.
+- [ ] `evidence.md` completo en Nivel 2+ (candidato, matriz, hallazgos y riesgo observado).
 - [ ] Spec viva actualizada y cambio archivado.
-- [ ] `STATE.md` actualizado.
+- [ ] `STATE.md` actualizado con la sincronización de specs.

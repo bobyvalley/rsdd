@@ -78,6 +78,14 @@ Riesgos que obligan a reescalar:
 - Dependencia externa nueva.
 - Descubrimiento de que el producto no está claro.
 
+## 5.1. Riesgo observado al cerrar
+
+La clasificación inicial no es una promesa. Antes de cerrar, compara el riesgo
+declarado con el diff final (ejes A–E o al menos B y E). Si aparece un riesgo
+mayor, o B=2/E=2, se detiene el cierre, se actualiza la clasificación y se pide
+aprobación. El nivel nunca baja. La comparación se registra en `evidence.md`
+(Nivel 2+) o en `log.md` (Nivel 1).
+
 ## 6. Ejemplos resueltos
 
 ### Ejemplo 1: typo en un mensaje de error

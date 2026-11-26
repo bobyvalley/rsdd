@@ -49,6 +49,20 @@ APPROVED]
 - [ ] [Q01] Contexto: [...] | Pregunta: [...] | Opciones y recomendación: [...]
   - Respuesta humana: [Pendiente]
 
-## 8. Aprobación
+## 8. Riesgo observado (al cerrar)
+
+| Eje | Declarado | Observado | Justificación |
+|---|---|---:|---|
+| A. Alcance | [0-2] | [0-2] | [motivo] |
+| B. Reversibilidad | [0-2] | [0-2] | [motivo] |
+| C. Incertidumbre | [0-2] | [0-2] | [motivo] |
+| D. Personas | [0-2] | [0-2] | [motivo] |
+| E. Exposición | [0-2] | [0-2] | [motivo] |
+
+- Nivel observado y final: [N].
+- Reescalado: [No / Sí, motivo y aprobación].
+- Regla: el nivel nunca baja; si B=2 o E=2 se aplica override.
+
+## 9. Aprobación
 
 - Aprobado por: [Nombre/rol] | Fecha: [YYYY-MM-DD] | Nivel: [N].

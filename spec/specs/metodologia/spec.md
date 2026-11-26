@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Metodología
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 000-fundacion-rsdd)
+Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
 
 ## 1. Propósito y fronteras
 
@@ -149,6 +149,29 @@ diseñar/codificar en Nivel 2+. En Nivel 3 se aprueba por fase.
   - When el agente va a escribir código de producción
   - Then necesita aprobación humana explícita registrada
 
+### [MET-R08] Riesgo observado y reescalado al cerrar
+
+Descripción: al cerrar, el responsable compara el riesgo declarado con el riesgo
+observado en el diff final. Si el riesgo observado supera el declarado, o aparece
+B=2 o E=2, se detiene el cierre, se actualiza la clasificación y se pide
+aprobación humana. El nivel nunca baja.
+
+- Escenario: exposición no prevista
+  - Given un cambio declarado Nivel 1
+  - When el diff final toca seguridad, datos personales o contrato público
+  - Then se reescala como mínimo a Nivel 2, se detiene el cierre y se registra en
+    la evidencia
+
+- Escenario: riesgo observado menor
+  - Given un cambio declarado Nivel 2
+  - When el riesgo observado resulta menor
+  - Then se mantiene el Nivel 2 y no se rebaja la ceremonia
+
+- Escenario: discrepancia sin justificar
+  - Given una evidencia con riesgo observado distinto del declarado
+  - When no hay justificación ni aprobación
+  - Then el cierre se rechaza
+
 ## 3. Invariantes
 
 - [INV-01] Ningún cambio se clasifica después de implementarlo para justificar la
@@ -158,6 +181,9 @@ diseñar/codificar en Nivel 2+. En Nivel 3 se aprueba por fase.
 - [INV-04] Ningún cambio se marca `MERGED` sin fusionar sus deltas.
 - [INV-05] La exposición (E=2) y la irreversibilidad (B=2) nunca se compensan con
   un alcance pequeño.
+- [INV-06] El nivel declarado nunca baja; el riesgo observado solo puede
+  mantenerlo o subirlo.
+- [INV-07] Ningún cambio se cierra con una discrepancia de riesgo sin justificar.
 
 ## 4. Requisitos no funcionales (RNF)
 
@@ -182,3 +208,4 @@ diseñar/codificar en Nivel 2+. En Nivel 3 se aprueba por fase.
 | Cambio | Fecha | Resumen |
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la metodología |
+| 001-evidencia-ejecutable | 2026-11-26 | Riesgo observado y reescalado al cerrar |

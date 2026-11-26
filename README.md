@@ -21,8 +21,9 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.1.0` — fundación. La metodología está en evolución; las decisiones se
-registran como ADRs y los cambios de método se tramitan como cambios R-SDD.
+Estado: `v0.2.0` — evidencia ejecutable. La metodología está en evolución; las
+decisiones se registran como ADRs y los cambios de método se tramitan como
+cambios R-SDD.
 
 ---
 
@@ -35,8 +36,8 @@ mismo formato activas** en función del riesgo de cada cambio.
 |---|---:|---|---|
 | **Nivel 0** | 0–2 | Directo | Nada nuevo. Commit claro; si cambia comportamiento, se actualiza la spec viva. |
 | **Nivel 1** | 3–4 | Cambio ligero | `proposal.md` corto + `tasks.md` + criterios Given/When/Then + `log.md` si hay incidencias. |
-| **Nivel 2** | 5–7 | Cambio completo | Lo anterior + deltas en `/spec/specs` + `design.md` + ADR si hay decisión relevante. |
-| **Nivel 3** | 8–10 | Producto / proyecto | Lo anterior + brief/PRD + arquitectura + `ROADMAP.md`; cada fase se trocea en cambios Nivel 1–2. |
+| **Nivel 2** | 5–7 | Cambio completo | Lo anterior + deltas en `/spec/specs` + `design.md` + `evidence.md` + ADR si hay decisión relevante. |
+| **Nivel 3** | 8–10 | Producto / proyecto | Lo anterior + brief/PRD + arquitectura + `ROADMAP.md`; cada fase se trocea en cambios Nivel 1–2 con evidencia. |
 
 El nivel se calcula puntuando cinco ejes de riesgo (A–E): alcance,
 reversibilidad, incertidumbre, personas y exposición. Si **B = 2** o **E = 2**, el
@@ -80,9 +81,12 @@ Detalle: [`docs/04-ciclo-de-nueve-pasos.md`](docs/04-ciclo-de-nueve-pasos.md).
    auditando contra la spec, los deltas y la constitución, no contra "lo que
    parece bien".
 
-Si una capa falla, no se avanza a la siguiente.
+En Nivel 2+, el cierre se demuestra con `evidence.md`: candidato congelado,
+matriz criterio → verificación → evidencia, hallazgos trazables, riesgo observado
+y unificación. Si una capa falla, no se avanza a la siguiente.
 
-Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md).
+Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md) y
+[`docs/12-evidencia-ejecutable.md`](docs/12-evidencia-ejecutable.md).
 
 ---
 
@@ -153,8 +157,8 @@ Después de inicializar:
 1. Rellena `spec/CONSTITUTION.md`, `spec/PROJECT.md`, `spec/STATE.md` y `AGENTS.md`.
 2. Identifica los dominios y crea una spec viva vacía por dominio.
 3. Clasifica el primer trabajo con la tabla de riesgo.
-4. Ejecuta el primer cambio Nivel 2: **esqueleto andante** + puertas deterministas
-   en CI + un flujo de punta a punta desplegable.
+4. Ejecuta el primer cambio Nivel 2: **esqueleto andante**, puertas deterministas
+   en CI, un flujo desplegable y `evidence.md` para el cierre.
 
 Guía de adopción: [`docs/09-adopcion.md`](docs/09-adopcion.md).
 
@@ -230,6 +234,7 @@ una **capa de método y gobierno** que hace que todos esos elementos encajen.
 | [`docs/09-adopcion.md`](docs/09-adopcion.md) | Checklists y adopción incremental |
 | [`docs/10-gobernanza.md`](docs/10-gobernanza.md) | Cómo evoluciona R-SDD (versiones, RFC, ADRs) |
 | [`docs/11-faq.md`](docs/11-faq.md) | Preguntas frecuentes |
+| [`docs/12-evidencia-ejecutable.md`](docs/12-evidencia-ejecutable.md) | Expediente de evidencia, matriz, hallazgos y riesgo observado |
 
 Plantillas: [`templates/README.md`](templates/README.md).
 
@@ -239,18 +244,28 @@ Plantillas: [`templates/README.md`](templates/README.md).
 
 - `v0.1.0` — Fundación: especificación normativa, manual, plantillas, ejemplo,
   scripts y validador.
+- `v0.2.0` — Evidencia ejecutable: `evidence.md`, candidato congelado, matriz de
+  aceptación, hallazgos trazables, riesgo observado y sincronización de specs.
 - Próximo: validación con proyectos reales, traducción al inglés, extensión para
   múltiples repositorios y publicación de una CLI (`rsdd`) si aporta valor.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 
-## Contribuir
+## Contribuir y feedback
 
-Lee [`CONTRIBUTING.md`](CONTRIBUTING.md). En resumen: abre una propuesta, clasifica
-el riesgo, aclara las preguntas, actualiza spec + docs + plantillas + scripts de
-forma coherente, y pasa el validador.
+R-SDD es una metodología **abierta**, pensada para que **cualquier persona o
+equipo pueda utilizarla, adaptarla y beneficiarse de ella**. Todas las críticas,
+dudas, casos límite y propuestas de mejora son bienvenidas: la metodología solo
+mejora cuando se pone a prueba en proyectos reales y se cuestiona lo que no
+funciona.
 
-## Licencia
+Lee [`CONTRIBUTING.md`](CONTRIBUTING.md). En resumen: abre un issue con tu
+crítica o propuesta, clasifica el riesgo, aclara las preguntas, actualiza spec +
+docs + plantillas + scripts de forma coherente, y pasa el validador.
 
-Por definir. Hasta que se adopte una licencia, el contenido no debe reutilizarse
-fuera de este repositorio sin permiso explícito.
+## Autoría y licencia
+
+Creada por **Roberto Lavalle**.
+
+Licencia formal pendiente de definir (P01 en `spec/STATE.md`). La intención del
+proyecto es ser abierto para uso general de la comunidad.

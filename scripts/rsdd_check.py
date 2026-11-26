@@ -21,6 +21,16 @@ REQ_HEADING = re.compile(r"^###\s+\[([A-Z][A-Z0-9]*)-R(\d+)\]\s+\S", re.MULTILIN
 TASK_LINE = re.compile(r"^\s*-\s*\[[ xX]\]\s+T\d+\b", re.MULTILINE)
 LEVEL_ROW = re.compile(r"Total y nivel.*?Nivel\s*([0-3])", re.IGNORECASE | re.DOTALL)
 STATUS = re.compile(r"Estado:\s*([A-Z_]+)")
+EVIDENCE_HEADINGS = (
+    "Identidad del cambio",
+    "Candidato congelado",
+    "Puertas deterministas",
+    "Matriz de aceptación",
+    "Revisión independiente",
+    "Decisiones y supuestos",
+    "Riesgo observado",
+    "Unificación",
+)
 
 
 class Report:
@@ -54,8 +64,12 @@ def check_base(spec_dir: Path, root: Path, report: Report) -> None:
             report.error(f"Falta {name} en {spec_dir}")
 
     state = spec_dir / "STATE.md"
-    if state.is_file() and "Última actualización" not in read(state):
-        report.error("STATE.md no contiene 'Última actualización'")
+    if state.is_file():
+        state_text = read(state)
+        if "Última actualización" not in state_text:
+            report.error("STATE.md no contiene 'Última actualización'")
+        if "Última sincronización de specs" not in state_text:
+            report.error("STATE.md no contiene 'Última sincronización de specs'")
 
     if not (root / "AGENTS.md").is_file():
         report.warn("No existe AGENTS.md en la raíz del proyecto")
@@ -79,6 +93,8 @@ def check_living_specs(spec_dir: Path, report: Report) -> None:
 
     for path in domain_specs:
         text = read(path)
+        if "Última sincronización" not in text:
+            report.error(f"{path}: falta 'Última sincronización'")
         requirements = REQ_HEADING.findall(text)
         if not requirements:
             report.error(
@@ -149,6 +165,26 @@ def check_tasks(change: Path, report: Report) -> None:
         )
 
 
+def check_evidence(change: Path, report: Report) -> None:
+    proposal = change / "proposal.md"
+    text = read(proposal)
+    level_match = LEVEL_ROW.search(text)
+    level = int(level_match.group(1)) if level_match else 0
+
+    evidence = change / "evidence.md"
+    if not evidence.is_file():
+        if level >= 2:
+            report.error(f"{change.name}: Nivel {level} sin evidence.md")
+        return
+
+    evidence_text = read(evidence)
+    for heading in EVIDENCE_HEADINGS:
+        if heading not in evidence_text:
+            report.error(f"{change.name}/evidence.md: falta la sección '{heading}'")
+    if "|" not in evidence_text:
+        report.error(f"{change.name}/evidence.md: no contiene matriz de aceptación")
+
+
 def check_changes(spec_dir: Path, report: Report) -> None:
     changes_dir = spec_dir / "changes"
     if not changes_dir.is_dir():
@@ -167,6 +203,7 @@ def check_changes(spec_dir: Path, report: Report) -> None:
         if not (change / "log.md").is_file():
             report.error(f"{change.name}: falta log.md")
         check_tasks(change, report)
+        check_evidence(change, report)
 
         log = change / "log.md"
         if log.is_file() and "Estado final del cambio: MERGED" in read(log):

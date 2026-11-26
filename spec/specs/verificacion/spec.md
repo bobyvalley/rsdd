@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 000-fundacion-rsdd)
+Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
 
 ## 1. Propósito y fronteras
 
@@ -86,8 +86,9 @@ preferencias.
 ### [VER-R05] Checklist de cierre
 
 Descripción: un cambio solo pasa a `MERGED` si cumple el checklist: Capa 1 en
-verde, Capa 2 completa, Capa 3 completada, desviaciones en `log.md`, deltas
-fusionados, cambio archivado y `STATE.md` actualizado.
+verde, Capa 2 completa, Capa 3 completada, `evidence.md` completo en Nivel 2+,
+desviaciones en `log.md`, deltas fusionados, cambio archivado y `STATE.md`
+actualizado.
 
 - Escenario: cierre completo
   - Given un cambio con todas las capas y el checklist
@@ -131,6 +132,49 @@ de reconciliación y tamaño de cambios.
   - When se revisa el método
   - Then se recortan las métricas que no generan decisiones
 
+### [VER-R08] Matriz de aceptación y evidencia por criterio
+
+Descripción: el expediente de evidencia contiene una matriz con una fila por
+criterio de aceptación: criterio, verificación y evidencia reproducible. Ningún
+criterio puede quedar sin verificación y evidencia.
+
+- Escenario: criterio automatizado
+  - Given un criterio cubierto por un test
+  - When se completa la matriz
+  - Then la fila indica el test o comando y su resultado
+
+- Escenario: criterio manual
+  - Given un criterio no automatizable
+  - When se completa la matriz
+  - Then la fila describe el procedimiento y la evidencia registrada
+
+- Escenario: criterio sin evidencia
+  - Given un criterio sin fila o sin evidencia
+  - When se revisa el expediente
+  - Then el cierre se rechaza
+
+### [VER-R09] Hallazgos de revisión trazables
+
+Descripción: cada hallazgo de revisión tiene ID, severidad, criterio, evidencia y
+disposición (`fixed`, `accepted`, `rejected`). Un hallazgo sin evidencia no
+bloquea; los duplicados se agrupan y un riesgo aceptado requiere aprobación
+humana.
+
+- Escenario: hallazgo corregido
+  - Given un revisor que detecta un fallo con evidencia
+  - When el implementador lo corrige
+  - Then el hallazgo queda como `fixed` con referencia a la corrección
+
+- Escenario: hallazgo sin evidencia
+  - Given un hallazgo sin prueba ni traza
+  - When se evalúa
+  - Then no bloquea y se marca como `rejected`
+
+- Escenario: riesgo aceptado
+  - Given un hallazgo que no se corrige
+  - When se acepta el riesgo
+  - Then consta como `accepted` y requiere aprobación humana explícita
+
 ## 3. Invariantes
 
 - [INV-01] Ninguna capa se salta si la anterior no está en verde.
@@ -139,6 +183,12 @@ de reconciliación y tamaño de cambios.
 - [INV-03] Ningún cambio se cierra sin fusión y archivo.
 - [INV-04] Ningún hotfix queda sin reconciliación más de 48 horas.
 - [INV-05] Ninguna revisión independiente la realiza el implementador.
+- [INV-06] Ningún criterio de aceptación se cierra sin fila en la matriz y
+  evidencia reproducible.
+- [INV-07] Ningún hallazgo sin evidencia bloquea el cierre; ningún riesgo
+  aceptado queda sin aprobación humana.
+- [INV-08] Ningún cierre Nivel 2+ se considera completo sin candidato congelado y
+  riesgo observado.
 
 ## 4. Requisitos no funcionales (RNF)
 
@@ -154,11 +204,12 @@ de reconciliación y tamaño de cambios.
 - Consume: artefactos y estados de `spec/specs/artefactos/spec.md`.
 - Consume: protocolo de agentes de `spec/specs/agentes/spec.md`.
 - Consume: reglas de nivel de `spec/specs/metodologia/spec.md`.
-- Expone: `scripts/rsdd_check.py`, `templates/tasks.md` y
-  `templates/postmortem.md`.
+- Expone: `scripts/rsdd_check.py`, `templates/tasks.md`, `templates/evidence.md`
+  y `templates/postmortem.md`.
 
 ## 6. Historial de cambios
 
 | Cambio | Fecha | Resumen |
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la verificación en tres capas |
+| 001-evidencia-ejecutable | 2026-11-26 | Matriz de aceptación y hallazgos trazables |

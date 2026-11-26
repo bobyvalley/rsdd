@@ -28,6 +28,13 @@ Antes de proponer o editar:
 
 Estos cuatro estados son obligatorios en el reporte de cierre.
 
+## 2.1 Supuestos y decisiones
+
+Todo supuesto material se registra en `log.md` o en `evidence.md` con evidencia,
+riesgo y reversibilidad. Si afecta a producto, datos, API, seguridad o es
+irreversible, el agente se detiene y pregunta antes de implementarlo. Un supuesto
+desmentido se corrige en la evidencia y se informa del impacto.
+
 ## 3. Fronteras de autonomía
 
 ### El agente PUEDE decidir solo
@@ -129,6 +136,7 @@ Archivos de estado actualizados: [tasks.md, log.md, STATE.md]
 2. Puertas ejecutadas (comando y resultado).
 3. Archivos modificados.
 4. Siguiente acción o decisión humana requerida.
+5. Referencia a la evidencia y, en Nivel 2+, al `evidence.md`.
 
 ## 8. Prompts que funcionan
 

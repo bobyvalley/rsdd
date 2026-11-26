@@ -33,10 +33,12 @@ Antes de proponer o editar cualquier archivo:
 - **Nivel 1+**: crea `proposal.md` con la clasificación A–E y criterios
   Given/When/Then. No pases a diseño mientras haya preguntas abiertas.
 - **Nivel 2+**: no escribas cambios de método, plantillas o scripts sin
-  `design.md`, deltas y aprobación humana explícita.
+  `design.md`, deltas, aprobación humana explícita y `evidence.md` para el cierre.
 - Una tarea cada vez. Ejecuta las puertas deterministas antes de marcar `DONE`.
+- Rellena la matriz criterio → verificación → evidencia durante la ejecución, no
+  al final.
 - Si detectas un riesgo no previsto (contrato público, migración, seguridad,
-  varios dominios), detente y solicita reescalado.
+  varios dominios), detente, reescala y actualiza la evidencia.
 
 ## 3. Prohibiciones estrictas
 
@@ -45,6 +47,8 @@ Antes de proponer o editar cualquier archivo:
   explica la contradicción.
 - **NUNCA** dejes docs, plantillas y spec en contradicción. Si cambia un
   requisito, actualiza las tres capas en el mismo cambio.
+- **NUNCA** cierres un Nivel 2+ sin `evidence.md`, matriz de aceptación y riesgo
+  observado.
 - **NUNCA** introduzcas secretos, credenciales o datos reales en archivos,
   ejemplos o logs.
 - **NUNCA** hagas commit, push o PR salvo que se te pida explícitamente.
@@ -73,8 +77,9 @@ Al terminar una tarea o sesión, devuelve siempre:
 
 1. **Estado**: `DONE` | `DONE_WITH_CONCERNS` | `NEEDS_CONTEXT` | `BLOCKED`.
 2. **Puertas ejecutadas**: comando y resultado.
-3. **Archivos modificados**: rutas concretas y qué cambió.
-4. **Siguiente acción** y, si hace falta decisión humana, el formato de escalado:
+3. **Evidencia**: `evidence.md` y matriz de aceptación (Nivel 2+).
+4. **Archivos modificados**: rutas concretas y qué cambió.
+5. **Siguiente acción** y, si hace falta decisión humana, el formato de escalado:
    contexto en una línea + pregunta concreta + 2–3 opciones con recomendación.
 
 ## 6. Contexto del proyecto
