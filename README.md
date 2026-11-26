@@ -1,0 +1,256 @@
+# R-SDD — Risk-Scaled Spec-Driven Development
+
+> **Desarrollo Guiado por Especificaciones Escalado al Riesgo**
+>
+> *La ceremonia crece con el riesgo, no con la costumbre.*
+
+R-SDD es una metodología ligera, agnóstica de herramientas y pensada para equipos
+humano-agente. Usa **un único formato de especificación** y activa más o menos
+ceremonia según el riesgo real de cada cambio: un typo no necesita propuesta; una
+migración de datos o un contrato público sí.
+
+La especificación es el artefacto principal. El código se deriva de ella y se
+verifica contra ella. El estado vive en archivos versionados dentro del
+repositorio, no en el chat.
+
+Este repositorio contiene:
+
+- la **especificación normativa** de R-SDD en [`/spec`](spec/);
+- el **manual operativo** en [`/docs`](docs/);
+- el **kit de plantillas copiables** en [`/templates`](templates/);
+- un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
+- **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
+
+Estado: `v0.1.0` — fundación. La metodología está en evolución; las decisiones se
+registran como ADRs y los cambios de método se tramitan como cambios R-SDD.
+
+---
+
+## La idea central
+
+No cambias de framework según el tamaño del proyecto. Eliges **cuántas piezas del
+mismo formato activas** en función del riesgo de cada cambio.
+
+| Nivel | Puntos | Ceremonia | Artefactos activados |
+|---|---:|---|---|
+| **Nivel 0** | 0–2 | Directo | Nada nuevo. Commit claro; si cambia comportamiento, se actualiza la spec viva. |
+| **Nivel 1** | 3–4 | Cambio ligero | `proposal.md` corto + `tasks.md` + criterios Given/When/Then + `log.md` si hay incidencias. |
+| **Nivel 2** | 5–7 | Cambio completo | Lo anterior + deltas en `/spec/specs` + `design.md` + ADR si hay decisión relevante. |
+| **Nivel 3** | 8–10 | Producto / proyecto | Lo anterior + brief/PRD + arquitectura + `ROADMAP.md`; cada fase se trocea en cambios Nivel 1–2. |
+
+El nivel se calcula puntuando cinco ejes de riesgo (A–E): alcance,
+reversibilidad, incertidumbre, personas y exposición. Si **B = 2** o **E = 2**, el
+cambio es como mínimo Nivel 2. Si aparece un riesgo no previsto durante la
+ejecución, se **reescala en caliente** y se detiene la implementación.
+
+Detalle completo: [`docs/03-escalado-por-riesgo.md`](docs/03-escalado-por-riesgo.md).
+
+---
+
+## El ciclo de nueve pasos
+
+```mermaid
+flowchart LR
+  L["1. Leer"] --> P["2. Proponer"]
+  P --> A["3. Aclarar"]
+  A --> D["4. Diseñar<br/>(Nivel 2+)"]
+  D --> PL["5. Planificar"]
+  PL --> AP["6. Aprobar"]
+  AP --> E["7. Ejecutar"]
+  E --> V["8. Verificar"]
+  V --> U["9. Unificar"]
+  U --> L
+```
+
+El ciclo es idéntico en todos los niveles; solo cambia la profundidad de los
+artefactos. El **Paso 9 (Unificar)** es innegociable: si no se fusionan los deltas
+en las specs vivas, las specs dejan de reflejar la realidad y pierden su utilidad.
+
+Detalle: [`docs/04-ciclo-de-nueve-pasos.md`](docs/04-ciclo-de-nueve-pasos.md).
+
+---
+
+## Verificación en tres capas
+
+1. **Puertas deterministas** (sin IA): compilación, tipado, tests, lint, reglas de
+   arquitectura y escaneo de secretos.
+2. **Trazabilidad**: cada escenario Given/When/Then y cada RNF crítico tiene una
+   prueba automatizada o una comprobación manual documentada.
+3. **Revisión independiente**: humana o agente revisor con contexto limpio,
+   auditando contra la spec, los deltas y la constitución, no contra "lo que
+   parece bien".
+
+Si una capa falla, no se avanza a la siguiente.
+
+Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md).
+
+---
+
+## Estructura del repositorio
+
+```text
+/
+├── README.md               Este archivo
+├── AGENTS.md               Protocolo para agentes que trabajan en este repo
+├── CONTRIBUTING.md          Cómo proponer cambios a la metodología
+├── CHANGELOG.md            Historial de versiones de R-SDD
+├── VERSION                 Versión vigente de la metodología
+├── docs/                   Manual explicativo (informativo)
+├── templates/              Kit de plantillas listas para copiar
+├── examples/minimal/       Ejemplo completo de proyecto con R-SDD
+├── scripts/                Inicializador y validador de estructura
+├── spec/                   Especificación normativa de R-SDD (dogfooding)
+│   ├── CONSTITUTION.md
+│   ├── PROJECT.md
+│   ├── STATE.md
+│   ├── GLOSSARY.md
+│   ├── decisions/          ADRs de la metodología
+│   ├── specs/              Specs vivas por dominio
+│   ├── changes/            Cambios en curso
+│   └── archive/            Cambios cerrados
+├── contracts/              Contratos públicos compartidos (vacío por ahora)
+└── .github/                Plantillas de issues/PR y CI
+```
+
+### Normativo vs. informativo
+
+- `/spec` es **normativo**: define qué es R-SDD y qué debe cumplir una
+  implementación del método.
+- `/docs` es **informativo**: explica, justifica y da ejemplos.
+- `/templates` es el **kit operativo**: la forma canónica de los artefactos.
+- `/examples` muestra el método aplicado de punta a punta.
+
+Si hay contradicción, manda `/spec`.
+
+---
+
+## Inicio rápido
+
+### Inicializar R-SDD en un proyecto
+
+Windows (PowerShell):
+
+```powershell
+.\scripts\init-rsdd.ps1 -Target C:\ruta\a\tu-proyecto -Profile standard
+```
+
+Linux/macOS (bash):
+
+```bash
+./scripts/init-rsdd.sh /ruta/a/tu-proyecto standard
+```
+
+Perfiles disponibles:
+
+| Perfil | Cuándo usarlo | Crea |
+|---|---|---|
+| `minimal` | Prototipo, PoC, proyecto de un fin de semana | Base + `specs/`, `changes/`, `archive/`, `AGENTS.md` |
+| `standard` | App o servicio pequeño/mediano | Base + `decisions/`, `architecture/`, `/contracts` |
+| `full` | Producto, varios dominios o equipos | Todo lo anterior + `product/`, `ROADMAP.md` |
+
+Después de inicializar:
+
+1. Rellena `spec/CONSTITUTION.md`, `spec/PROJECT.md`, `spec/STATE.md` y `AGENTS.md`.
+2. Identifica los dominios y crea una spec viva vacía por dominio.
+3. Clasifica el primer trabajo con la tabla de riesgo.
+4. Ejecuta el primer cambio Nivel 2: **esqueleto andante** + puertas deterministas
+   en CI + un flujo de punta a punta desplegable.
+
+Guía de adopción: [`docs/09-adopcion.md`](docs/09-adopcion.md).
+
+### Validar la estructura
+
+```bash
+python scripts/rsdd_check.py --spec-dir spec
+```
+
+El validador comprueba estructura mínima, requisitos con ID, escenarios
+Given/When/Then, tareas trazadas y preguntas abiertas. Es una puerta determinista
+para CI y para agentes.
+
+---
+
+## ¿Es una metodología?
+
+Sí. R-SDD no es solo un formato de documento ni un conjunto de plantillas. Es un
+**modelo operativo de desarrollo guiado por especificaciones**, compuesto por:
+
+1. un modelo de artefactos (specs vivas, cambios, deltas, ADRs, estado);
+2. un mecanismo de escalado por riesgo (ejes A–E, override, reescalado);
+3. un ciclo de vida de nueve pasos con criterios de salida;
+4. un sistema de verificación en tres capas con puertas deterministas;
+5. un protocolo de gobierno para agentes (permisos, estados, escalado, handoff);
+6. un kit de plantillas y herramientas de apoyo.
+
+Es aplicable a software y a cualquier trabajo con criterios verificables
+(documentación, marketing, procesos). Está optimizada para equipos
+humano-agente, pero no exige IA: funciona también con equipos exclusivamente
+humanos.
+
+### El nombre
+
+El nombre recomendado es **R-SDD** (*Risk-Scaled Spec-Driven Development*), en
+español **Desarrollo Guiado por Especificaciones Escalado al Riesgo**. Es corto,
+descriptivo, pronunciable y alineado con el repositorio.
+
+Alternativas válidas: *Risk-Scaled SDD*, *Spec-Driven Development escalado por
+riesgo*. No se recomienda un nombre basado en una herramienta (por ejemplo,
+"Spec Kit para agentes") porque R-SDD es deliberadamente agnóstico.
+
+### Relación con otros enfoques
+
+| Enfoque | Aporte principal | Relación con R-SDD |
+|---|---|---|
+| **SDD** (Spec-Driven Development) | La especificación como artefacto central | R-SDD comparte la premisa y añade escalado por riesgo y protocolo de agentes |
+| **Spec Kit** | Constitución, plantillas y comandos | R-SDD adopta la constitución y la separación de artefactos, sin depender de una CLI concreta |
+| **BMAD** | PRD y arquitectura bajo demanda, roles de agente | R-SDD activa PRD/arquitectura solo en Nivel 3 y formaliza roles y permisos |
+| **OpenSpec** | Cambios aislados como deltas sobre specs vivas | R-SDD usa ese modelo como base del ciclo y del cierre (Paso 9) |
+| **PAUL** | Estados de tarea y escalado | R-SDD adopta estados (`DONE`, `NEEDS_CONTEXT`, `BLOCKED`...) y añade reescalado |
+| **GSD** | Estado persistente entre sesiones | R-SDD lo materializa en `STATE.md` y `log.md` |
+| **ODD** | Ceremonia proporcional al riesgo | R-SDD lo convierte en una puntuación A–E con reglas de override |
+
+R-SDD no reemplaza a tu gestor de tareas, a tu CI ni a tu herramienta de IA: es
+una **capa de método y gobierno** que hace que todos esos elementos encajen.
+
+---
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [`docs/00-introduccion.md`](docs/00-introduccion.md) | Problema, objetivos, qué es y qué no es R-SDD |
+| [`docs/01-principios.md`](docs/01-principios.md) | Los diez principios no negociables |
+| [`docs/02-modelo-de-artefactos.md`](docs/02-modelo-de-artefactos.md) | Estructura de `/spec`, artefactos y estados |
+| [`docs/03-escalado-por-riesgo.md`](docs/03-escalado-por-riesgo.md) | Ejes A–E, niveles, override y reescalado |
+| [`docs/04-ciclo-de-nueve-pasos.md`](docs/04-ciclo-de-nueve-pasos.md) | Ciclo completo y criterios de salida |
+| [`docs/05-verificacion.md`](docs/05-verificacion.md) | Puertas deterministas, trazabilidad y revisión |
+| [`docs/06-agentes.md`](docs/06-agentes.md) | Protocolo, roles, permisos y comunicación |
+| [`docs/07-escenarios.md`](docs/07-escenarios.md) | Tipos de proyecto y de equipo |
+| [`docs/08-antipatrones.md`](docs/08-antipatrones.md) | Errores frecuentes y cómo evitarlos |
+| [`docs/09-adopcion.md`](docs/09-adopcion.md) | Checklists y adopción incremental |
+| [`docs/10-gobernanza.md`](docs/10-gobernanza.md) | Cómo evoluciona R-SDD (versiones, RFC, ADRs) |
+| [`docs/11-faq.md`](docs/11-faq.md) | Preguntas frecuentes |
+
+Plantillas: [`templates/README.md`](templates/README.md).
+
+---
+
+## Estado y hoja de ruta
+
+- `v0.1.0` — Fundación: especificación normativa, manual, plantillas, ejemplo,
+  scripts y validador.
+- Próximo: validación con proyectos reales, traducción al inglés, extensión para
+  múltiples repositorios y publicación de una CLI (`rsdd`) si aporta valor.
+- Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
+  registran en [`CHANGELOG.md`](CHANGELOG.md).
+
+## Contribuir
+
+Lee [`CONTRIBUTING.md`](CONTRIBUTING.md). En resumen: abre una propuesta, clasifica
+el riesgo, aclara las preguntas, actualiza spec + docs + plantillas + scripts de
+forma coherente, y pasa el validador.
+
+## Licencia
+
+Por definir. Hasta que se adopte una licencia, el contenido no debe reutilizarse
+fuera de este repositorio sin permiso explícito.

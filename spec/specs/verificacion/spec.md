@@ -1,0 +1,164 @@
+# SPEC VIVA — Dominio: Verificación
+
+Owner del dominio: [Pendiente de asignar]
+Última sincronización: 2026-11-26 (cambio 000-fundacion-rsdd)
+
+## 1. Propósito y fronteras
+
+- **Qué resuelve**: define las tres capas de verificación, las puertas
+  deterministas, la trazabilidad requisito→tarea→prueba, la revisión
+  independiente, el cierre y la reconciliación de hotfixes.
+- **Qué NO pertenece**: clasificación de riesgo (dominio `metodologia`), formato
+  de artefactos (dominio `artefactos`) y permisos de agentes (dominio `agentes`).
+
+## 2. Requisitos funcionales y escenarios
+
+### [VER-R01] Verificación en tres capas secuenciales
+
+Descripción: la verificación se ejecuta en Capa 1 (determinista), Capa 2
+(trazabilidad de escenarios y RNF) y Capa 3 (revisión independiente). Si una capa
+falla, no se avanza a la siguiente.
+
+- Escenario: fallo determinista
+  - Given un cambio cuya compilación o tests fallan
+  - When se ejecuta la verificación
+  - Then no se inicia la revisión independiente y se corrige el código
+
+- Escenario: capas completas
+  - Given un cambio con Capa 1 y Capa 2 en verde
+  - When se ejecuta la Capa 3
+  - Then el revisor audita contra spec, deltas y constitución
+
+### [VER-R02] Puertas deterministas definidas en la constitución
+
+Descripción: la constitución define los comandos obligatorios de compilación,
+tests, lint, reglas de arquitectura, escaneo de secretos y vulnerabilidades. Se
+ejecutan en CI y antes de cualquier revisión.
+
+- Escenario: puertas obligatorias
+  - Given un cambio listo para revisión
+  - When se ejecutan las puertas
+  - Then todos los comandos obligatorios están en verde
+
+- Escenario: puerta ausente
+  - Given un proyecto sin comando de reglas de arquitectura
+  - When se inicializa R-SDD
+  - Then la constitución declara el comando pendiente o justifica su ausencia
+
+### [VER-R03] Trazabilidad requisito → tarea → prueba
+
+Descripción: cada escenario Given/When/Then tiene al menos un test automatizado
+o una comprobación manual documentada. Los RNF críticos tienen comprobación
+explícita.
+
+- Escenario: escenario automatizable
+  - Given un escenario de dominio
+  - When se implementa
+  - Then existe al menos un test que lo verifica
+
+- Escenario: escenario no automatizable
+  - Given un escenario que requiere inspección humana
+  - When se verifica
+  - Then se documenta el procedimiento y la evidencia
+
+- Escenario: RNF crítico
+  - Given un RNF de rendimiento o seguridad
+  - When se verifica
+  - Then existe una medición o comprobación explícita con umbral
+
+### [VER-R04] Revisión independiente
+
+Descripción: la revisión la hace un humano o un agente revisor sin contexto de
+implementación, contra spec, deltas, constitución y criterios. No revisa contra
+preferencias.
+
+- Escenario: revisor independiente
+  - Given un cambio Nivel 2
+  - When se revisa
+  - Then el revisor no es el implementador y no ha participado en la
+    implementación
+
+- Escenario: revisión subjetiva
+  - Given una solicitud de cambio de estilo sin relación con la spec
+  - When se revisa
+  - Then se remite al linter y no bloquea el cambio por preferencia
+
+### [VER-R05] Checklist de cierre
+
+Descripción: un cambio solo pasa a `MERGED` si cumple el checklist: Capa 1 en
+verde, Capa 2 completa, Capa 3 completada, desviaciones en `log.md`, deltas
+fusionados, cambio archivado y `STATE.md` actualizado.
+
+- Escenario: cierre completo
+  - Given un cambio con todas las capas y el checklist
+  - When se cierra
+  - Then se fusionan deltas, se archiva y se actualiza `STATE.md`
+
+- Escenario: cierre incompleto
+  - Given un cambio con deltas sin fusionar
+  - When se intenta cerrar
+  - Then el cierre se rechaza
+
+### [VER-R06] Reconciliación de hotfix
+
+Descripción: un hotfix de emergencia tiene un plazo máximo de 24–48 horas para
+actualizar la spec viva, añadir un test de regresión, crear ADR si aplica,
+escribir un postmortem breve y actualizar `STATE.md`.
+
+- Escenario: hotfix reconciliado
+  - Given un parche de emergencia en producción
+  - When pasan 24–48 horas
+  - Then existe spec actualizada, test de regresión y postmortem
+
+- Escenario: hotfix sin reconciliar
+  - Given un hotfix sin spec ni test de regresión
+  - When se revisa el estado
+  - Then aparece como deuda en `STATE.md` y bloquea el cierre de fase
+
+### [VER-R07] Métricas de verificación
+
+Descripción: el método define métricas útiles para detectar problemas:
+escenarios sin test, tareas sin verificación, reaperturas por regresión, tiempo
+de reconciliación y tamaño de cambios.
+
+- Escenario: métricas disponibles
+  - Given un proyecto con varios cambios cerrados
+  - When se revisan las métricas
+  - Then se pueden identificar escenarios sin test y cambios demasiado grandes
+
+- Escenario: métricas como burocracia
+  - Given un equipo que recopila métricas sin accionar
+  - When se revisa el método
+  - Then se recortan las métricas que no generan decisiones
+
+## 3. Invariantes
+
+- [INV-01] Ninguna capa se salta si la anterior no está en verde.
+- [INV-02] Ningún test de aceptación se modifica para hacer pasar una
+  comprobación.
+- [INV-03] Ningún cambio se cierra sin fusión y archivo.
+- [INV-04] Ningún hotfix queda sin reconciliación más de 48 horas.
+- [INV-05] Ninguna revisión independiente la realiza el implementador.
+
+## 4. Requisitos no funcionales (RNF)
+
+- [VER-NF01] Las puertas deterministas deben ejecutarse en CI en menos de 10
+  minutos para un cambio típico.
+- [VER-NF02] La matriz requisito→tarea→prueba debe poder reconstruirse con
+  búsquedas de texto en el repositorio.
+- [VER-NF03] La verificación no debe depender de un proveedor de IA.
+- [VER-NF04] El checklist de cierre debe caber en una página.
+
+## 5. Dependencias y contratos
+
+- Consume: artefactos y estados de `spec/specs/artefactos/spec.md`.
+- Consume: protocolo de agentes de `spec/specs/agentes/spec.md`.
+- Consume: reglas de nivel de `spec/specs/metodologia/spec.md`.
+- Expone: `scripts/rsdd_check.py`, `templates/tasks.md` y
+  `templates/postmortem.md`.
+
+## 6. Historial de cambios
+
+| Cambio | Fecha | Resumen |
+|---|---|---|
+| 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la verificación en tres capas |
