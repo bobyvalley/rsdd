@@ -12,9 +12,8 @@
 ## 2. Candidato congelado
 
 - Base: `52808be`.
-- Cabeza revisada: commit de cierre de `001-evidencia-ejecutable`.
-- Hash del diff: `git diff 52808be..<commit-de-cierre>` (reproducible desde el
-  historial).
+- Cabeza revisada: `a53c1ed`.
+- Hash del diff: `git diff 52808be..a53c1ed` (reproducible desde el historial).
 - Referencia de spec: `spec/specs/*/spec.md` tras fusionar los deltas.
 - Invariante: si el candidato cambia después de la revisión, esta evidencia deja
   de ser válida y hay que repetir la Capa 3.
