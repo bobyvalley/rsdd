@@ -15,8 +15,16 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run validator unit tests
+        run: python -m unittest discover -s scripts -p "test_*.py" -v
+
       - name: Validate methodology spec
         run: python scripts/rsdd_check.py --spec-dir spec --strict
 
       - name: Validate minimal example
         run: python scripts/rsdd_check.py --spec-dir examples/minimal/spec
+
+      - name: Test initializer script
+        run: |
+          bash scripts/init-rsdd.sh /tmp/rsdd-ci-check full
+          python scripts/rsdd_check.py --spec-dir /tmp/rsdd-ci-check/spec

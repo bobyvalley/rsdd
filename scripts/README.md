@@ -52,7 +52,16 @@ Opciones:
 
 Códigos de salida: `0` correcto; `1` errores (o avisos en modo `--strict`).
 
+## Tests del validador
+
+```bash
+python -m unittest discover -s scripts -p "test_*.py" -v
+```
+
+`scripts/test_rsdd_check.py` usa únicamente la biblioteca estándar (`unittest`).
+
 ## CI
 
-`.github/workflows/rsdd.yml` ejecuta el validador sobre `spec` y sobre
-`examples/minimal/spec` en cada push a `main` y en cada PR.
+`.github/workflows/rsdd.yml` ejecuta los tests unitarios del validador, valida
+`spec` y `examples/minimal/spec` y prueba `scripts/init-rsdd.sh` en cada push a
+`main` y en cada PR.

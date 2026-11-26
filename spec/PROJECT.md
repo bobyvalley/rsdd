@@ -58,7 +58,7 @@ que las integre sin imponer una herramienta ni una ceremonia uniforme.
 - Normativa: ninguna específica; se aplican buenas prácticas de privacidad y
   seguridad.
 - Idioma canónico: español.
-- Licencia: pendiente de decisión.
+- Licencia: MIT (`LICENSE`, `ADR-0006`).
 
 ## 5. Mapa inicial de dominios
 

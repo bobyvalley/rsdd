@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Artefactos
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
+Última sincronización: 2026-11-26 (cambio 002-pulido-v021-y-licencia)
 
 ## 1. Propósito y fronteras
 
@@ -150,21 +150,29 @@ cambio de formato obligatorio exige actualizar plantilla, spec, docs y ejemplo.
 
 ### [ART-R09] Expediente de evidencia
 
-Descripción: todo cambio Nivel 2+ incluye `evidence.md` con identidad del cambio,
-candidato congelado, puertas deterministas, matriz de aceptación, revisión
-independiente, decisiones y supuestos, riesgo observado y unificación. En Nivel 1
-es recomendado; en Nivel 0 no se exige.
+Descripción: todo cambio Nivel 2+ incluye `evidence.md` antes de la revisión
+independiente y el cierre, con identidad del cambio, candidato congelado,
+puertas deterministas, matriz de aceptación, revisión independiente, decisiones y
+supuestos, riesgo observado y unificación. En estado `DRAFT` o `CLARIFYING` su
+ausencia no bloquea el avance; en Nivel 1 es recomendado y en Nivel 0 no se
+exige. En Git, el candidato congelado referencia el commit revisado previo al
+commit final de cierre y archivo.
+
+- Escenario: propuesta Nivel 2 en borrador
+  - Given un cambio Nivel 2 en estado `DRAFT` o `CLARIFYING` sin `evidence.md`
+  - When se ejecuta el validador
+  - Then emite aviso pero no error
 
 - Escenario: cierre Nivel 2 completo
-  - Given un cambio Nivel 2 con tareas ejecutadas
+  - Given un cambio Nivel 2 en estado `APPROVED` con tareas ejecutadas
   - When se prepara para revisión y cierre
   - Then `evidence.md` contiene las ocho secciones obligatorias y referencia el
     candidato revisado
 
-- Escenario: evidencia ausente
-  - Given un cambio Nivel 2 sin `evidence.md`
-  - When se intenta cerrar
-  - Then el cierre se rechaza y el validador lo reporta
+- Escenario: evidencia ausente en cambio aprobado
+  - Given un cambio Nivel 2 en estado `APPROVED` sin `evidence.md`
+  - When se ejecuta el validador o se intenta cerrar
+  - Then el cierre se rechaza y el validador reporta error
 
 - Escenario: candidato cambiado
   - Given una evidencia que referencia un candidato
@@ -173,9 +181,9 @@ es recomendado; en Nivel 0 no se exige.
 
 ### [ART-R10] Frescura de specs vivas y estado
 
-Descripción: cada spec viva declara `Última sincronización: fecha (cambio)`.
-`STATE.md` declara `Última sincronización de specs: fecha (cambio)`. Al cerrar, el
-expediente de evidencia referencia la spec sincronizada.
+Descripción: cada spec viva declara `Última sincronización: YYYY-MM-DD (cambio NNN-slug)`.
+`STATE.md` declara `Última sincronización de specs: YYYY-MM-DD (NNN-slug)`. Al
+cerrar, el expediente de evidencia referencia la spec sincronizada.
 
 - Escenario: cierre con fusión
   - Given un cambio que modifica una spec viva
@@ -183,7 +191,7 @@ expediente de evidencia referencia la spec sincronizada.
   - Then la spec y `STATE.md` actualizan su fecha y cambio de sincronización
 
 - Escenario: spec sin sincronización
-  - Given una spec viva sin declaración de sincronización
+  - Given una spec viva sin declaración de sincronización con fecha `YYYY-MM-DD`
   - When se ejecuta el validador
   - Then se reporta el defecto estructural
 
@@ -230,3 +238,4 @@ expediente de evidencia referencia la spec sincronizada.
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del modelo de artefactos |
 | 001-evidencia-ejecutable | 2026-11-26 | Evidencia obligatoria y frescura de specs |
+| 002-pulido-v021-y-licencia | 2026-11-26 | Ciclo DRAFT/APPROVED de evidencia y formato de sincronización |

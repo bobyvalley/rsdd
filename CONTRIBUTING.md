@@ -93,5 +93,5 @@ docs(agentes): aclarar estados de bloqueo
 
 ## Licencia
 
-La licencia está pendiente de decisión. Al contribuir, aceptas que tu aportación
-se publique bajo la licencia que el proyecto adopte.
+Este proyecto se publica bajo licencia **MIT** ([`LICENSE`](LICENSE)). Al
+contribuir, aceptas que tu aportación se publique bajo esta misma licencia.

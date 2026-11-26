@@ -13,6 +13,8 @@
 
 - [ ] La spec normativa está actualizada (si cambia comportamiento).
 - [ ] Docs, plantillas y ejemplo son coherentes con la spec.
+- [ ] En Nivel 2+, `evidence.md` completo (candidato, matriz, hallazgos y riesgo observado).
+- [ ] Fechas de sincronización actualizadas en specs vivas y `spec/STATE.md`.
 - [ ] `python scripts/rsdd_check.py --spec-dir spec --strict` en verde.
 - [ ] `python scripts/rsdd_check.py --spec-dir examples/minimal/spec` en verde.
 - [ ] `CHANGELOG.md` y `VERSION` actualizados si aplica.

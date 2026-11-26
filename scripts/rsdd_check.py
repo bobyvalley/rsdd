@@ -6,7 +6,7 @@ Uso:
     python scripts/rsdd_check.py --spec-dir examples/minimal/spec
 
 No usa dependencias externas. Comprueba la estructura minima, los requisitos,
-los escenarios, las tareas y las preguntas abiertas.
+los escenarios, las tareas, la evidencia, la sincronizacion y las preguntas abiertas.
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ REQ_HEADING = re.compile(r"^###\s+\[([A-Z][A-Z0-9]*)-R(\d+)\]\s+\S", re.MULTILIN
 TASK_LINE = re.compile(r"^\s*-\s*\[[ xX]\]\s+T\d+\b", re.MULTILINE)
 LEVEL_ROW = re.compile(r"Total y nivel.*?Nivel\s*([0-3])", re.IGNORECASE | re.DOTALL)
 STATUS = re.compile(r"Estado:\s*([A-Z_]+)")
+SYNC_DATE = re.compile(r"Última sincronización:\s*\d{4}-\d{2}-\d{2}\b")
+TABLE_SEP = re.compile(r"^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
 EVIDENCE_HEADINGS = (
     "Identidad del cambio",
     "Candidato congelado",
@@ -58,6 +60,21 @@ def section(text: str, title: str) -> str | None:
     return match.group(1) if match else None
 
 
+def has_markdown_table_rows(body: str | None) -> bool:
+    if not body:
+        return False
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    for idx, line in enumerate(lines):
+        if TABLE_SEP.match(line) and idx > 0 and lines[idx - 1].startswith("|"):
+            data_rows = [
+                row
+                for row in lines[idx + 1 :]
+                if row.startswith("|") and not TABLE_SEP.match(row)
+            ]
+            return len(data_rows) > 0
+    return False
+
+
 def check_base(spec_dir: Path, root: Path, report: Report) -> None:
     for name in REQUIRED_BASE:
         if not (spec_dir / name).is_file():
@@ -93,8 +110,10 @@ def check_living_specs(spec_dir: Path, report: Report) -> None:
 
     for path in domain_specs:
         text = read(path)
-        if "Última sincronización" not in text:
-            report.error(f"{path}: falta 'Última sincronización'")
+        if not SYNC_DATE.search(text):
+            report.error(
+                f"{path}: falta 'Última sincronización: YYYY-MM-DD'"
+            )
         requirements = REQ_HEADING.findall(text)
         if not requirements:
             report.error(
@@ -165,24 +184,53 @@ def check_tasks(change: Path, report: Report) -> None:
         )
 
 
+def validate_evidence_file(
+    evidence: Path, label: str, report: Report, check_pending: bool = False
+) -> None:
+    evidence_text = read(evidence)
+    for heading in EVIDENCE_HEADINGS:
+        if heading not in evidence_text:
+            report.error(f"{label}: falta la sección '{heading}'")
+
+    matrix = section(evidence_text, "Matriz de aceptación")
+    if not has_markdown_table_rows(matrix):
+        report.error(
+            f"{label}: 'Matriz de aceptación' sin tabla ni filas verificables"
+        )
+
+    if check_pending and (
+        "Pendiente antes del cierre" in evidence_text
+        or "[comando]" in evidence_text
+    ):
+        report.error(
+            f"{label}: contiene marcadores pendientes en un cambio marcado MERGED"
+        )
+
+
 def check_evidence(change: Path, report: Report) -> None:
     proposal = change / "proposal.md"
     text = read(proposal)
     level_match = LEVEL_ROW.search(text)
     level = int(level_match.group(1)) if level_match else 0
+    status_match = STATUS.search(text)
+    status = status_match.group(1) if status_match else None
 
     evidence = change / "evidence.md"
     if not evidence.is_file():
         if level >= 2:
-            report.error(f"{change.name}: Nivel {level} sin evidence.md")
+            if status in ("DRAFT", "CLARIFYING"):
+                report.warn(
+                    f"{change.name}: Nivel {level} en {status} aún sin evidence.md"
+                )
+            else:
+                report.error(f"{change.name}: Nivel {level} sin evidence.md")
         return
 
-    evidence_text = read(evidence)
-    for heading in EVIDENCE_HEADINGS:
-        if heading not in evidence_text:
-            report.error(f"{change.name}/evidence.md: falta la sección '{heading}'")
-    if "|" not in evidence_text:
-        report.error(f"{change.name}/evidence.md: no contiene matriz de aceptación")
+    log = change / "log.md"
+    is_merged = log.is_file() and "Estado final del cambio: MERGED" in read(log)
+    validate_evidence_file(
+        evidence, f"{change.name}/evidence.md", report, check_pending=is_merged
+    )
 
 
 def check_changes(spec_dir: Path, report: Report) -> None:
@@ -223,6 +271,11 @@ def check_archive(spec_dir: Path, report: Report) -> None:
             continue
         if not (change / "log.md").is_file():
             report.warn(f"archive/{change.name}: falta log.md")
+        evidence = change / "evidence.md"
+        if evidence.is_file():
+            validate_evidence_file(
+                evidence, f"archive/{change.name}/evidence.md", report
+            )
 
 
 def main() -> int:

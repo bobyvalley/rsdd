@@ -43,9 +43,16 @@ diff cambia después de la revisión, la evidencia deja de ser válida y se repi
 Capa 3. No hace falta firmar criptográficamente todos los proyectos: un commit,
 un hash o una referencia reproducible son suficientes.
 
+En Git, para evitar modificar el propio hash del commit al escribir `evidence.md`:
+
+1. Congela el commit candidato con código, deltas y tests.
+2. Ejecuta la revisión independiente sobre ese SHA.
+3. Registra ese SHA en `evidence.md` dentro del commit final de cierre y archivo
+   (que solo actualiza `evidence.md`, `STATE.md` y mueve el cambio a `archive/`).
+
 ## 5. Matriz de aceptación
 
-Cada criterio tiene exactamente una fila:
+Cada criterio o escenario tiene al menos una fila:
 
 ```markdown
 | Criterio | Verificación | Evidencia |
@@ -82,7 +89,7 @@ actualiza la clasificación y se pide aprobación humana. El nivel nunca baja.
 Cada spec viva declara:
 
 ```text
-Última sincronización: YYYY-MM-DD (NNN-slug)
+Última sincronización: YYYY-MM-DD (cambio NNN-slug)
 ```
 
 `STATE.md` declara la última sincronización global. El Paso 9 no termina hasta

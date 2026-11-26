@@ -10,6 +10,27 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.2.1] — 2026-11-26
+
+### Añadido
+
+- Licencia formal **MIT** (`LICENSE` y `ADR-0006`) a nombre de Roberto Lavalle,
+  cerrando `P01`.
+- `ADR-0005` documentando `evidence.md` como artefacto separado.
+- Suite de tests unitarios `scripts/test_rsdd_check.py` (`unittest`, sin
+  dependencias) y ejecución en CI junto con prueba de `scripts/init-rsdd.sh`.
+
+### Corregido
+
+- `scripts/rsdd_check.py` permite cambios Nivel 2 en `DRAFT`/`CLARIFYING` sin
+  `evidence.md` (emite aviso, no error), valida la tabla real de
+  `Matriz de aceptación`, exige fecha `YYYY-MM-DD` en `Última sincronización` y
+  valida `evidence.md` en `spec/archive/` cuando existe.
+- Eliminada la duplicación de la tabla de riesgo observado entre
+  `templates/proposal.md` y `templates/evidence.md`.
+- Aclarados `ART-R09`, `ART-R10`, `VER-R08`, `docs/12-evidencia-ejecutable.md` y
+  `.github/PULL_REQUEST_TEMPLATE.md`.
+
 ## [0.2.0] — 2026-11-26
 
 ### Añadido

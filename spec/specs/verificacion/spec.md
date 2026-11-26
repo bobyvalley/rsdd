@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
+Última sincronización: 2026-11-26 (cambio 002-pulido-v021-y-licencia)
 
 ## 1. Propósito y fronteras
 
@@ -134,14 +134,14 @@ de reconciliación y tamaño de cambios.
 
 ### [VER-R08] Matriz de aceptación y evidencia por criterio
 
-Descripción: el expediente de evidencia contiene una matriz con una fila por
-criterio de aceptación: criterio, verificación y evidencia reproducible. Ningún
-criterio puede quedar sin verificación y evidencia.
+Descripción: el expediente de evidencia contiene una matriz con al menos una
+fila por criterio de aceptación o escenario: criterio, verificación y evidencia
+reproducible. Ningún criterio puede quedar sin verificación y evidencia.
 
 - Escenario: criterio automatizado
-  - Given un criterio cubierto por un test
+  - Given un criterio cubierto por uno o varios tests
   - When se completa la matriz
-  - Then la fila indica el test o comando y su resultado
+  - Then cada fila indica el test o comando y su resultado
 
 - Escenario: criterio manual
   - Given un criterio no automatizable
@@ -213,3 +213,4 @@ humana.
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la verificación en tres capas |
 | 001-evidencia-ejecutable | 2026-11-26 | Matriz de aceptación y hallazgos trazables |
+| 002-pulido-v021-y-licencia | 2026-11-26 | Matriz con una o más filas por criterio o escenario |

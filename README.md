@@ -21,9 +21,9 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.2.0` — evidencia ejecutable. La metodología está en evolución; las
-decisiones se registran como ADRs y los cambios de método se tramitan como
-cambios R-SDD.
+Estado: `v0.2.1` — evidencia ejecutable y licencia MIT. La metodología está en
+evolución; las decisiones se registran como ADRs y los cambios de método se
+tramitan como cambios R-SDD.
 
 ---
 
@@ -267,5 +267,6 @@ docs + plantillas + scripts de forma coherente, y pasa el validador.
 
 Creada por **Roberto Lavalle**.
 
-Licencia formal pendiente de definir (P01 en `spec/STATE.md`). La intención del
-proyecto es ser abierto para uso general de la comunidad.
+Publicado bajo licencia **MIT** ([`LICENSE`](LICENSE)): puedes usar, copiar,
+adaptar y distribuir libremente tanto la metodología como las plantillas y
+scripts.

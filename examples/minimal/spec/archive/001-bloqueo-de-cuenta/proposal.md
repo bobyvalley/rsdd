@@ -65,19 +65,9 @@ equipo de seguridad pide un bloqueo temporal tras varios fallos.
 
 Ninguna. Resueltas con producto y seguridad el 2026-11-26.
 
-## 8. Riesgo observado (al cerrar)
-
-| Eje | Declarado | Observado | Justificación |
-|---|---|---:|---|
-| A. Alcance | 1 | 2 | El cambio tocó `auth` y `notificaciones` |
-| B. Reversibilidad | 1 | 1 | Sin migración destructiva; contador persistido |
-| C. Incertidumbre | 0 | 0 | Sin dudas abiertas |
-| D. Personas | 0 | 0 | Una persona |
-| E. Exposición | 2 | 2 | Seguridad de cuentas |
-
-Nivel observado y final: 2. No hay reescalado adicional; el override por E=2 se
-mantuvo.
-
-## 9. Aprobación
+## 8. Aprobación
 
 Aprobado por: Ana (producto) | Fecha: 2026-11-26 | Nivel: 2
+
+> Riesgo observado al cerrar: registrado en [`evidence.md`](evidence.md) (Nivel
+> final 2, override por E=2).

@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Tests unitarios para scripts/rsdd_check.py (solo biblioteca estándar)."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS_DIR.parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import rsdd_check  # noqa: E402
+
+
+VALID_SPEC = """# SPEC VIVA — Dominio: Auth
+
+Última sincronización: 2026-11-26 (cambio 001-init)
+
+### [AUTH-R01] Inicio de sesión
+
+- Escenario: éxito
+  - Given usuario válido
+  - When inicia sesión
+  - Then accede al sistema
+
+## 3. Invariantes
+
+- [INV-01] Nunca guardar contraseñas en texto plano.
+
+## 6. Historial de cambios
+
+| Cambio | Fecha | Resumen |
+|---|---|---|
+| 001-init | 2026-11-26 | Alta inicial |
+"""
+
+
+VALID_PROPOSAL = """# PROPOSAL — [001-demo] Demo
+
+Estado: {status}
+
+| Eje | Puntuación (0/1/2) | Justificación |
+|---|---|---|
+| A. Alcance | 2 | Varios dominios |
+| B. Reversibilidad | 1 | Esfuerzo |
+| C. Incertidumbre | 0 | Claro |
+| D. Personas | 1 | Equipo |
+| E. Exposición | 1 | Usuarios |
+| **Total y nivel** | **5 → Nivel 2** | Override: No |
+
+## 7. Preguntas abiertas
+
+{questions}
+"""
+
+
+VALID_TASKS = """# TASKS — [001-demo] Demo
+
+- [x] T01  Implementar
+      Cubre: [AUTH-R01]
+      Verificación: `python -m unittest`
+      Estado: DONE
+"""
+
+
+VALID_EVIDENCE = """# EVIDENCE — [001-demo] Demo
+
+## 1. Identidad del cambio
+- Cambio: `001-demo`
+
+## 2. Candidato congelado
+- Cabeza revisada: `abc1234`
+
+## 3. Puertas deterministas
+| Puerta | Comando | Resultado |
+|---|---|---|
+| Tests | `python -m unittest` | OK |
+
+## 4. Matriz de aceptación
+{matrix}
+
+## 5. Revisión independiente
+- Resultado: aprobado
+
+## 6. Decisiones y supuestos
+| ID | Supuesto | Riesgo | Evidencia | Disposición |
+|---|---|---|---|---|
+| D01 | Ninguno | Bajo | N/A | Aceptada |
+
+## 7. Riesgo observado
+| Eje | Declarado | Observado | Justificación |
+|---|---|---:|---|
+| A. Alcance | 2 | 2 | Igual |
+
+## 8. Unificación
+- `STATE.md` actualizado: 2026-11-26
+"""
+
+
+def write_minimal_repo(
+    root: Path,
+    *,
+    state_text: str | None = None,
+    spec_text: str = VALID_SPEC,
+) -> Path:
+    spec_dir = root / "spec"
+    (spec_dir / "specs" / "auth").mkdir(parents=True)
+    (spec_dir / "changes").mkdir(parents=True)
+    (spec_dir / "archive").mkdir(parents=True)
+    (root / "AGENTS.md").write_text("# AGENTS\n", encoding="utf-8")
+    (spec_dir / "CONSTITUTION.md").write_text("# CONSTITUTION\n", encoding="utf-8")
+    (spec_dir / "PROJECT.md").write_text("# PROJECT\n", encoding="utf-8")
+    (spec_dir / "GLOSSARY.md").write_text("# GLOSSARY\n", encoding="utf-8")
+    (spec_dir / "STATE.md").write_text(
+        state_text
+        or "# STATE\n\nÚltima actualización: 2026-11-26\nÚltima sincronización de specs: 2026-11-26 (001-init)\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "specs" / "auth" / "spec.md").write_text(spec_text, encoding="utf-8")
+    return spec_dir
+
+
+def run_check(spec_dir: Path, root: Path) -> rsdd_check.Report:
+    report = rsdd_check.Report()
+    rsdd_check.check_base(spec_dir, root, report)
+    rsdd_check.check_living_specs(spec_dir, report)
+    rsdd_check.check_changes(spec_dir, report)
+    rsdd_check.check_archive(spec_dir, report)
+    return report
+
+
+class RsddCheckTests(unittest.TestCase):
+    def test_repo_spec_strict_passes(self) -> None:
+        report = run_check(REPO_ROOT / "spec", REPO_ROOT)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(report.warnings, [])
+
+    def test_minimal_example_passes(self) -> None:
+        example_root = REPO_ROOT / "examples" / "minimal"
+        report = run_check(example_root / "spec", example_root)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(report.warnings, [])
+
+    def test_level2_draft_without_evidence_warns_not_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda"),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n", encoding="utf-8"
+            )
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertEqual(report.errors, [])
+            self.assertTrue(
+                any("evidence.md" in w for w in report.warnings), report.warnings
+            )
+
+    def test_level2_approved_without_evidence_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n", encoding="utf-8"
+            )
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("sin evidence.md" in e for e in report.errors), report.errors
+            )
+
+    def test_evidence_with_empty_acceptance_matrix_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n", encoding="utf-8"
+            )
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
+            )
+            (change / "evidence.md").write_text(
+                VALID_EVIDENCE.format(matrix="Sin tabla todavía."),
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("Matriz de aceptación" in e for e in report.errors), report.errors
+            )
+
+    def test_evidence_valid_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n", encoding="utf-8"
+            )
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
+            )
+            (change / "evidence.md").write_text(
+                VALID_EVIDENCE.format(
+                    matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"
+                ),
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertEqual(report.errors, [])
+            self.assertEqual(report.warnings, [])
+
+    def test_living_spec_missing_sync_date_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad_spec = VALID_SPEC.replace("2026-11-26 (cambio 001-init)", "sin fecha")
+            spec_dir = write_minimal_repo(root, spec_text=bad_spec)
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("Última sincronización" in e for e in report.errors), report.errors
+            )
+
+    def test_state_missing_sync_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(
+                root, state_text="# STATE\n\nÚltima actualización: 2026-11-26\n"
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("Última sincronización de specs" in e for e in report.errors),
+                report.errors,
+            )
+
+    def test_approved_proposal_with_open_questions_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(
+                    status="APPROVED", questions="- [ ] [Q01] Pregunta abierta"
+                ),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n", encoding="utf-8"
+            )
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
+            )
+            (change / "evidence.md").write_text(
+                VALID_EVIDENCE.format(
+                    matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"
+                ),
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("preguntas abiertas" in e for e in report.errors), report.errors
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
