@@ -21,9 +21,9 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.2.1` — evidencia ejecutable y licencia MIT. La metodología está en
-evolución; las decisiones se registran como ADRs y los cambios de método se
-tramitan como cambios R-SDD.
+Estado: `v0.3.0` — capas opcionales, contratos y flujos conversacionales. La
+metodología está en evolución; las decisiones se registran como ADRs y los
+cambios de método se tramitan como cambios R-SDD.
 
 ---
 
@@ -101,18 +101,22 @@ Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md) y
 ├── VERSION                 Versión vigente de la metodología
 ├── docs/                   Manual explicativo (informativo)
 ├── templates/              Kit de plantillas listas para copiar
+├── packs/                  Packs opcionales sobre Core (sin acoplarlo)
+│   ├── delivery/           Brief, PRD, arquitectura y troceado Nivel 3 (Markdown)
+│   └── toolkit/            Flujos conversacionales para agentes/IDEs
 ├── examples/minimal/       Ejemplo completo de proyecto con R-SDD
 ├── scripts/                Inicializador y validador de estructura
 ├── spec/                   Especificación normativa de R-SDD (dogfooding)
 │   ├── CONSTITUTION.md
 │   ├── PROJECT.md
 │   ├── STATE.md
+│   ├── ROADMAP.md
 │   ├── GLOSSARY.md
 │   ├── decisions/          ADRs de la metodología
 │   ├── specs/              Specs vivas por dominio
 │   ├── changes/            Cambios en curso
 │   └── archive/            Cambios cerrados
-├── contracts/              Contratos públicos compartidos (vacío por ahora)
+├── contracts/              Contratos públicos compartidos (incl. runtime-conformance)
 └── .github/                Plantillas de issues/PR y CI
 ```
 
@@ -235,8 +239,11 @@ una **capa de método y gobierno** que hace que todos esos elementos encajen.
 | [`docs/10-gobernanza.md`](docs/10-gobernanza.md) | Cómo evoluciona R-SDD (versiones, RFC, ADRs) |
 | [`docs/11-faq.md`](docs/11-faq.md) | Preguntas frecuentes |
 | [`docs/12-evidencia-ejecutable.md`](docs/12-evidencia-ejecutable.md) | Expediente de evidencia, matriz, hallazgos y riesgo observado |
+| [`docs/13-capas-y-extensiones.md`](docs/13-capas-y-extensiones.md) | Matriz de capacidades, packs opcionales y conformidad |
 
-Plantillas: [`templates/README.md`](templates/README.md).
+Plantillas y packs opcionales: [`templates/README.md`](templates/README.md),
+[`packs/delivery/README.md`](packs/delivery/README.md) y
+[`packs/toolkit/README.md`](packs/toolkit/README.md).
 
 ---
 
@@ -244,10 +251,12 @@ Plantillas: [`templates/README.md`](templates/README.md).
 
 - `v0.1.0` — Fundación: especificación normativa, manual, plantillas, ejemplo,
   scripts y validador.
-- `v0.2.0` — Evidencia ejecutable: `evidence.md`, candidato congelado, matriz de
-  aceptación, hallazgos trazables, riesgo observado y sincronización de specs.
-- Próximo: validación con proyectos reales, traducción al inglés, extensión para
-  múltiples repositorios y publicación de una CLI (`rsdd`) si aporta valor.
+- `v0.2.0` / `v0.2.1` — Evidencia ejecutable y licencia MIT.
+- `v0.3.0` — Capas opcionales (`packs/delivery/`, `packs/toolkit/prompts/`),
+  contrato `contracts/runtime-conformance.md` y `--check-links`.
+- Próximo (ver [`spec/ROADMAP.md`](spec/ROADMAP.md)): validación en proyectos
+  reales, CLI ligera + GitHub Action (`v0.4.0`), `packs/studio/` + traducción al
+  inglés (`v0.5.0`) y estabilización `v1.0.0`.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

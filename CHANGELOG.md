@@ -10,6 +10,23 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.3.0] — 2026-11-26
+
+### Añadido
+
+- Arquitectura modular por capas opcionales (`MET-R09`, `VER-R10`, `ADR-0007`) y
+  activación de `spec/ROADMAP.md`.
+- Contrato público agnóstico `contracts/runtime-conformance.md` para motores de
+  ejecución externos (`Runtime-Compliant`).
+- Pack opcional `packs/delivery/` en Markdown puro para Nivel 3 (`brief`,
+  `prd`, `architecture`, `epic` y flujo `discovery-a-cambios`).
+- Pack opcional `packs/toolkit/prompts/` con 4 flujos conversacionales para
+  entrevistar y redactar artefactos R-SDD.
+- Flag `--check-links` en `scripts/rsdd_check.py`, 3 tests unitarios adicionales
+  en `scripts/test_rsdd_check.py` y ejecución en CI.
+- Nuevo capítulo `docs/13-capas-y-extensiones.md` y asignación de `Roberto Lavalle`
+  como owner de los 4 dominios normativos.
+
 ## [0.2.1] — 2026-11-26
 
 ### Añadido

@@ -23,6 +23,10 @@ LEVEL_ROW = re.compile(r"Total y nivel.*?Nivel\s*([0-3])", re.IGNORECASE | re.DO
 STATUS = re.compile(r"Estado:\s*([A-Z_]+)")
 SYNC_DATE = re.compile(r"Última sincronización:\s*\d{4}-\d{2}-\d{2}\b")
 TABLE_SEP = re.compile(r"^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+FENCED_CODE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]+`")
+MD_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+IGNORED_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__"}
 EVIDENCE_HEADINGS = (
     "Identidad del cambio",
     "Candidato congelado",
@@ -278,12 +282,40 @@ def check_archive(spec_dir: Path, report: Report) -> None:
             )
 
 
+def check_markdown_links(root: Path, report: Report) -> None:
+    for md_file in sorted(root.rglob("*.md")):
+        if any(part in IGNORED_DIRS for part in md_file.parts):
+            continue
+        cleaned = FENCED_CODE.sub("", read(md_file))
+        cleaned = INLINE_CODE.sub("", cleaned)
+        for target in MD_LINK.findall(cleaned):
+            if target.startswith(("http://", "https://", "mailto:", "file://", "#")):
+                continue
+            if any(ch in target for ch in ("<", ">", "[", "]")):
+                continue
+            path_part = target.split("#", 1)[0]
+            if not path_part:
+                continue
+            if path_part.startswith("/"):
+                resolved = (root / path_part.lstrip("/")).resolve()
+            else:
+                resolved = (md_file.parent / path_part).resolve()
+            if not resolved.exists():
+                rel = md_file.relative_to(root)
+                report.error(f"Enlace roto en {rel}: '{target}'")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Valida una estructura R-SDD.")
     parser.add_argument("--spec-dir", default="spec", help="Directorio /spec a validar")
     parser.add_argument("--root", default=".", help="Raiz del proyecto")
     parser.add_argument(
         "--strict", action="store_true", help="Trata los avisos como errores"
+    )
+    parser.add_argument(
+        "--check-links",
+        action="store_true",
+        help="Comprueba enlaces relativos entre archivos Markdown",
     )
     args = parser.parse_args()
 
@@ -299,6 +331,8 @@ def main() -> int:
     check_living_specs(spec_dir, report)
     check_changes(spec_dir, report)
     check_archive(spec_dir, report)
+    if args.check_links:
+        check_markdown_links(root, report)
 
     print(f"R-SDD check: {spec_dir}")
     for message in report.errors:

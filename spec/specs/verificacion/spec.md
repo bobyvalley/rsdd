@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
-Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 002-pulido-v021-y-licencia)
+Owner del dominio: Roberto Lavalle
+Última sincronización: 2026-11-26 (cambio 003-capas-contratos-y-flujos)
 
 ## 1. Propósito y fronteras
 
@@ -175,6 +175,23 @@ humana.
   - When se acepta el riesgo
   - Then consta como `accepted` y requiere aprobación humana explícita
 
+### [VER-R10] Conformidad por capa y comprobación de enlaces
+
+Descripción: R-SDD define conformidad verificable por capa (`Core-Compliant`,
+`Delivery-Compliant`, `Toolkit-Compliant`, `Runtime-Compliant`) mediante
+contratos públicos y puertas deterministas, e incluye la comprobación automática
+de enlaces relativos entre documentos Markdown (`--check-links`).
+
+- Escenario: enlace relativo roto
+  - Given un documento `.md` con enlace relativo a una ruta inexistente
+  - When se ejecuta `rsdd_check.py --check-links`
+  - Then reporta error indicando archivo y enlace roto
+
+- Escenario: runtime conforme
+  - Given un motor externo que ejecuta un cambio Nivel 2
+  - When completa la ejecución respetando las puertas y emite `evidence.md`
+  - Then pasa `rsdd_check.py --strict`
+
 ## 3. Invariantes
 
 - [INV-01] Ninguna capa se salta si la anterior no está en verde.
@@ -214,3 +231,4 @@ humana.
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la verificación en tres capas |
 | 001-evidencia-ejecutable | 2026-11-26 | Matriz de aceptación y hallazgos trazables |
 | 002-pulido-v021-y-licencia | 2026-11-26 | Matriz con una o más filas por criterio o escenario |
+| 003-capas-contratos-y-flujos | 2026-11-26 | Conformidad por capa y comprobación de enlaces |

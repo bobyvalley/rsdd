@@ -1,0 +1,49 @@
+# ROADMAP — Fases e hitos de R-SDD
+
+## Fase 1: `v0.3.0` — Capas opcionales, contratos y flujos conversacionales
+
+- Objetivo verificable: contrato `contracts/runtime-conformance.md`, pack
+  `packs/delivery/` en Markdown puro, pack `packs/toolkit/prompts/` con 4
+  flujos conversacionales y `--check-links` en `rsdd_check.py` pasando
+  `unittest` y CI en verde.
+- Estado: DONE
+- Cambios incluidos:
+  - [x] `003-capas-contratos-y-flujos` (Nivel 2)
+
+## Fase 2: Validación en proyecto real
+
+- Objetivo verificable: al menos 3 cambios Nivel 1–2 cerrados con `evidence.md`
+  real en 1–2 proyectos reales (incluyendo prueba de conformidad con un runtime
+  externo) y registro priorizado de fricciones.
+- Estado: PENDING
+- Dependencias: Fase 1 completada.
+
+## Fase 3: `v0.4.0` — Toolkit ejecutable (CLI ligera + GitHub Action)
+
+- Objetivo verificable: CLI interactiva ligera (`rsdd init/new/check/close-check`)
+  en biblioteca estándar y GitHub Action reutilizable probadas en CI con
+  degradación limpia.
+- Estado: PENDING
+- Dependencias: Fase 2 completada.
+
+## Fase 4: `v0.5.0` — Studio local opcional, inglés y guía multi-repo
+
+- Objetivo verificable: UI local opcional *local-first* en `packs/studio/`
+  leyendo y escribiendo `/spec`, traducción al inglés (`docs/en/`, `P02`) y
+  ejemplo multi-repositorio en `/contracts`.
+- Estado: PENDING
+- Dependencias: Fase 3 completada.
+
+## Fase 5: `v1.0.0` — Estabilización Core y Runtime Conformance
+
+- Objetivo verificable: especificación `Core` y suite de conformidad
+  `Runtime-Compliant` congeladas, guía de migración publicada y al menos dos
+  implementaciones reales conformes.
+- Estado: PENDING
+- Dependencias: Fase 4 completada + RFC MAJOR aprobado.
+
+## Reglas
+
+- Cada fase tiene un objetivo verificable, no una lista de deseos.
+- Cada fase se trocea en cambios Nivel 1–2.
+- Un cambio Nivel 3 no se ejecuta de golpe.

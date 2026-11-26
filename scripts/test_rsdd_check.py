@@ -307,6 +307,44 @@ class RsddCheckTests(unittest.TestCase):
                 any("preguntas abiertas" in e for e in report.errors), report.errors
             )
 
+    def test_repo_markdown_links_valid(self) -> None:
+        report = rsdd_check.Report()
+        rsdd_check.check_markdown_links(REPO_ROOT, report)
+        self.assertEqual(report.errors, [])
+
+    def test_broken_relative_link_detected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text(
+                "Ver [roto](inexistente.md).\n", encoding="utf-8"
+            )
+            report = rsdd_check.Report()
+            rsdd_check.check_markdown_links(root, report)
+            self.assertTrue(
+                any("Enlace roto" in e for e in report.errors), report.errors
+            )
+
+    def test_external_anchor_code_and_placeholder_links_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text(
+                "\n".join(
+                    [
+                        "[web](https://example.com)",
+                        "[ancla](#seccion)",
+                        "[placeholder](<dominio>/spec.md)",
+                        "`[inline](no-existe.md)`",
+                        "```markdown",
+                        "[bloque](tampoco-existe.md)",
+                        "```",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            report = rsdd_check.Report()
+            rsdd_check.check_markdown_links(root, report)
+            self.assertEqual(report.errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

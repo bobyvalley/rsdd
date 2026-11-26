@@ -1,6 +1,6 @@
 # SPEC VIVA — Dominio: Artefactos
 
-Owner del dominio: [Pendiente de asignar]
+Owner del dominio: Roberto Lavalle
 Última sincronización: 2026-11-26 (cambio 002-pulido-v021-y-licencia)
 
 ## 1. Propósito y fronteras

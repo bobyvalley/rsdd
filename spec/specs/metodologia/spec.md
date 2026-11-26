@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Metodología
 
-Owner del dominio: [Pendiente de asignar]
-Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
+Owner del dominio: Roberto Lavalle
+Última sincronización: 2026-11-26 (cambio 003-capas-contratos-y-flujos)
 
 ## 1. Propósito y fronteras
 
@@ -172,6 +172,29 @@ aprobación humana. El nivel nunca baja.
   - When no hay justificación ni aprobación
   - Then el cierre se rechaza
 
+### [MET-R09] Packs opcionales y matriz de capacidades
+
+Descripción: R-SDD se organiza como una matriz de capacidades donde `Core` es
+obligatorio y agnóstico (Markdown y Git), mientras que packs opcionales
+(`Delivery`, `Toolkit`, `Studio`) y runtimes externos dependen de `Core` sin
+contradecirlo ni duplicarlo. `Core` no conoce packs ni runtimes; `Delivery` no
+requiere `Toolkit` ni incluye ejecución de agentes.
+
+- Escenario: Core sin packs
+  - Given un repositorio con solo `/spec` y `AGENTS.md`
+  - When se ejecuta un cambio Nivel 2 manualmente
+  - Then cumple `rsdd_check.py --strict` sin activar ningún pack
+
+- Escenario: Delivery sin tooling
+  - Given un proyecto con `Core + Delivery` sin CLI
+  - When redacta brief, PRD y arquitectura y los trocea en cambios Nivel 1–2
+  - Then el flujo funciona íntegramente en Markdown puro
+
+- Escenario: degradación limpia
+  - Given un proyecto que retira un pack opcional
+  - When continúa trabajando sobre `/spec`
+  - Then todos los artefactos existentes siguen siendo válidos y editables
+
 ## 3. Invariantes
 
 - [INV-01] Ningún cambio se clasifica después de implementarlo para justificar la
@@ -209,3 +232,4 @@ aprobación humana. El nivel nunca baja.
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial de la metodología |
 | 001-evidencia-ejecutable | 2026-11-26 | Riesgo observado y reescalado al cerrar |
+| 003-capas-contratos-y-flujos | 2026-11-26 | Packs opcionales y matriz de capacidades |

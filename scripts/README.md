@@ -49,6 +49,8 @@ Opciones:
 - `--spec-dir`: directorio `/spec` a validar (por defecto `spec`).
 - `--root`: raíz del proyecto para comprobar `AGENTS.md` (por defecto `.`).
 - `--strict`: trata los avisos como errores.
+- `--check-links`: comprueba que no existan enlaces relativos rotos entre
+  archivos Markdown.
 
 Códigos de salida: `0` correcto; `1` errores (o avisos en modo `--strict`).
 

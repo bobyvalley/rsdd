@@ -1,6 +1,6 @@
 # SPEC VIVA — Dominio: Agentes
 
-Owner del dominio: [Pendiente de asignar]
+Owner del dominio: Roberto Lavalle
 Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
 
 ## 1. Propósito y fronteras

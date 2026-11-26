@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-11-26 16:25 por Roberto Lavalle + agente R-SDD
-Última sincronización de specs: 2026-11-26 (002-pulido-v021-y-licencia)
+Última actualización: 2026-11-26 23:23 por Roberto Lavalle + agente R-SDD
+Última sincronización de specs: 2026-11-26 (003-capas-contratos-y-flujos)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): N/A — evolución `v0.2.1`
+Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (`v0.3.0` completada)
 
 ## 1. Cambios activos
 
@@ -12,25 +12,26 @@ Fase actual (ROADMAP): N/A — evolución `v0.2.1`
 | — | — | — | — | — | Ninguno |
 
 No hay cambios activos. Los cambios `000-fundacion-rsdd`,
-`001-evidencia-ejecutable` y `002-pulido-v021-y-licencia` están archivados.
+`001-evidencia-ejecutable`, `002-pulido-v021-y-licencia` y
+`003-capas-contratos-y-flujos` están archivados.
 
 ## 2. Última acción relevante
 
 - 2026-11-26: fundación de R-SDD como metodología y especificación normativa.
   Creados `/spec`, `/docs`, `/templates`, `/examples/minimal`, `/scripts`, ADRs
   de fundación y validador determinista.
-- 2026-11-26: cambio `001-evidencia-ejecutable` cerrado; specs, plantillas,
-  docs, validador y ejemplo actualizados a `0.2.0`.
-- 2026-11-26: cambio `002-pulido-v021-y-licencia` cerrado (`v0.2.1`); licencia
-  MIT publicada (`LICENSE`, `ADR-0006`), `ADR-0005` creada, validador
-  endurecido con suite `unittest` y CI ampliado.
+- 2026-11-26: cambio `001-evidencia-ejecutable` cerrado (`v0.2.0`).
+- 2026-11-26: cambio `002-pulido-v021-y-licencia` cerrado (`v0.2.1`, licencia MIT).
+- 2026-11-26: cambio `003-capas-contratos-y-flujos` cerrado (`v0.3.0`);
+  `ADR-0007`, `spec/ROADMAP.md`, `contracts/runtime-conformance.md`,
+  `packs/delivery/`, `packs/toolkit/prompts/`, `--check-links` y `docs/13`.
 
 ## 3. Siguiente acción prevista
 
-- Validar el método y la evidencia ejecutable con un proyecto real y registrar
-  aprendizajes.
-- Planificar la traducción al inglés.
-- Evaluar si hace falta una CLI `rsdd` o basta con los scripts actuales.
+- Fase 2 (`spec/ROADMAP.md`): validar `v0.3.0` en 1–2 proyectos reales
+  (incluyendo prueba de conformidad con un runtime externo) y registrar fricciones.
+- Fase 3 (`v0.4.0`): CLI interactiva ligera + GitHub Action en `packs/toolkit/`.
+- Fase 4 (`v0.5.0`): `packs/studio/` (UI local opcional) + traducción al inglés (`P02`).
 
 ## 4. Bloqueos abiertos (BLOCKED)
 
@@ -38,13 +39,12 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 
 ## 5. Preguntas pendientes para humanos (NEEDS_CONTEXT)
 
-- [P02] Contexto: la traducción al inglés está pendiente.
-  Pregunta: ¿se prioriza ahora o tras validar con un proyecto real?
-  Opciones: (A) Tras validación / (B) Ahora. Recomendación: (A), para no
-  traducir una versión que va a cambiar.
+- [P02] Contexto: la traducción al inglés está pendiente (planificada en Fase 4).
+  Pregunta: ¿se mantiene para Fase 4 tras validar en proyecto real o se adelanta?
+  Opciones: (A) Tras validación (Fase 4) / (B) Adelantar. Recomendación: (A).
 
 ## 6. Deuda o avisos recientes (DONE_WITH_CONCERNS / hotfixes pendientes)
 
 - Traducción al inglés pendiente (P02).
-- El validador cubre la estructura mínima y matriz de aceptación; no valida
-  enlaces ni calidad semántica de la revisión.
+- El validador cubre estructura, matriz de aceptación y enlaces relativos; no
+  valida calidad semántica de la revisión.
