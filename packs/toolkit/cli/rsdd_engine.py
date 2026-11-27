@@ -182,6 +182,32 @@ def _extract_constitution_gates(spec_dir: Path) -> list[str]:
     return cmds
 
 
+def _extract_path_list(text: str, label_prefix: str) -> list[str]:
+    m = re.search(rf"^\s*-\s*{re.escape(label_prefix)}[^:]*:\s*(.+)$", text, re.IGNORECASE | re.MULTILINE)
+    if not m:
+        return []
+    raw = m.group(1).strip()
+    lowered = raw.lower()
+    if any(tok in lowered for tok in ("ninguna restricción", "lista de rutas")) or lowered in (
+        "ninguno",
+        "ninguna",
+        "ninguno.",
+        "ninguna.",
+        "n/a",
+        "-",
+    ):
+        return []
+    backticked = [item.strip() for item in BACKTICK_CMD_RE.findall(raw) if item.strip()]
+    items = backticked if backticked else [p.strip(" []().") for p in raw.split(",")]
+    cleaned: list[str] = []
+    for item in items:
+        norm = item.strip()
+        if not norm or norm.lower() in ("ninguno", "ninguna", "n/a") or "|" in norm:
+            continue
+        cleaned.append(norm)
+    return cleaned
+
+
 def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
     """Compila /spec + cambio en un diccionario conforme a change-manifest.v1."""
     change_dir = spec_dir / "changes" / change_id
@@ -221,13 +247,20 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
 
     tasks_file = change_dir / "tasks.md"
     tasks = _parse_tasks_ordered(rsdd_check.read(tasks_file)) if tasks_file.is_file() else []
+    objective = (rsdd_check.section(prop_text, "Por qué") or "").strip()
+    scope = {
+        "allowed_paths": _extract_path_list(prop_text, "Rutas permitidas"),
+        "read_only_contracts": _extract_path_list(prop_text, "Contratos de solo lectura"),
+    }
 
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "change_id": change_id,
         "status": status,
         "level": risk["level"],
         "override": risk["override"],
+        "objective": objective,
+        "scope": scope,
         "axes": axes,
         "open_questions": open_questions,
         "constitution_gates": _extract_constitution_gates(spec_dir),

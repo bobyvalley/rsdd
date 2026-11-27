@@ -8,7 +8,7 @@ herramientas externas consumen.
 | Contrato | Versión | Propósito |
 |---|---|---|
 | [`runtime-conformance.md`](runtime-conformance.md) | `0.3` | Entradas, invariantes y salidas para motores externos (`Runtime-Compliant`) |
-| [`change-manifest.v1.md`](change-manifest.v1.md) | `1.0.0` | Esquema JSON determinista para `change export` y `evidence build` |
+| [`change-manifest.v1.md`](change-manifest.v1.md) | `1.1.0` | Esquema JSON determinista para `change export` y `evidence build` |
 | [`multi-repo-guide.md`](multi-repo-guide.md) | `0.5` | Topología, constitución en dos capas y convivencia *expand-and-contract* |
 | [`examples/account-lockout.v1.md`](examples/account-lockout.v1.md) | `1.0.0` | Ejemplo de contrato de evento público (`AccountLocked.v1`) |
 

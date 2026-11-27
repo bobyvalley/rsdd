@@ -31,6 +31,8 @@ APPROVED]
 - Contratos públicos afectados: [Ninguno | Lista].
 - Riesgo global: [Bajo | Medio | Alto].
 - Reversibilidad: [Total | Parcial | Irreversible].
+- Rutas permitidas (opcional): [Ninguna restricción | Lista de rutas/globs de escritura].
+- Contratos de solo lectura (opcional): [Ninguno | Lista de rutas de solo lectura].
 
 ## 5. Criterios de aceptación (Given/When/Then) y RNF
 

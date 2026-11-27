@@ -10,6 +10,16 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.6.1] — 2026-11-27
+
+### Añadido
+
+- Extensión retrocompatible `1.1.0` de `contracts/change-manifest.v1.md` y
+  `packs/toolkit/cli/rsdd_engine.py`: `change export` incluye `objective`
+  (desde `## 1. Por qué`) y `scope: { allowed_paths, read_only_contracts }`
+  (campos opcionales en `templates/proposal.md`, devolviendo `[]` si se omiten),
+  originado por el primer hallazgo real de la Fase 2 en Speklay.
+
 ## [0.6.0] — 2026-11-27
 
 ### Añadido

@@ -120,8 +120,9 @@ class RsddEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             spec_dir = _setup_change_repo(Path(tmp))
             manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
-            self.assertEqual(manifest["schema_version"], "1.0")
+            self.assertEqual(manifest["schema_version"], "1.1")
             self.assertEqual(manifest["level"], 2)
+            self.assertEqual(manifest["scope"], {"allowed_paths": [], "read_only_contracts": []})
             task_ids = [t["id"] for t in manifest["tasks"]]  # type: ignore[index]
             self.assertEqual(task_ids, ["T01", "T02"])
             auth_dom = manifest["domains"]["auth"]  # type: ignore[index]
@@ -240,6 +241,33 @@ class RsddEngineTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 bad_rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
             self.assertEqual(bad_rc, 1)
+
+    def test_export_includes_objective_and_scope_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 1. Por qué\nEndurecer autenticación con MFA.\n\n"
+                "## 3. Clasificación\n| Eje | Puntuación | Justificación |\n|---|---|---|\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/auth/**`, `tests/auth/**`.\n"
+                "- Contratos de solo lectura (opcional): `contracts/auth.v1.md`.\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest["schema_version"], "1.1")
+            self.assertEqual(manifest["objective"], "Endurecer autenticación con MFA.")
+            self.assertEqual(
+                manifest["scope"],
+                {
+                    "allowed_paths": ["src/auth/**", "tests/auth/**"],
+                    "read_only_contracts": ["contracts/auth.v1.md"],
+                },
+            )
 
 
 if __name__ == "__main__":

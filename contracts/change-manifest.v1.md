@@ -1,6 +1,6 @@
 # Contrato de Manifiesto Ejecutable (`change-manifest.v1`)
 
-Versión: `1.0.0` | Compatible con: `R-SDD Core >= 0.5.0`
+Versión: `1.1.0` | Compatible con: `R-SDD Core >= 0.5.0`
 
 Este contrato define los dos esquemas JSON deterministas utilizados para integrar
 un runtime externo (`Runtime-Compliant`) con `R-SDD` manteniendo Markdown puro
@@ -16,11 +16,16 @@ topológicamente por `Dependencias:`):
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "change_id": "001-ejemplo",
   "status": "APPROVED",
   "level": 2,
   "override": false,
+  "objective": "Resumen del apartado '1. Por qué' de proposal.md",
+  "scope": {
+    "allowed_paths": ["src/auth/**", "tests/auth/**"],
+    "read_only_contracts": ["contracts/account-lockout.v1.md"]
+  },
   "axes": { "a": 1, "b": 1, "c": 0, "d": 1, "e": 2 },
   "open_questions": [],
   "constitution_gates": ["python -m unittest", "python scripts/rsdd_check.py --spec-dir spec --strict"],
@@ -55,6 +60,10 @@ topológicamente por `Dependencias:`):
   "git_base": "e492bf5"
 }
 ```
+
+> Retrocompatibilidad: si `proposal.md` no declara `Rutas permitidas` ni
+> `Contratos de solo lectura`, `allowed_paths` y `read_only_contracts` se
+> exportan como `[]`.
 
 ---
 
