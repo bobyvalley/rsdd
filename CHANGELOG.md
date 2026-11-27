@@ -10,6 +10,25 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.6.2] — 2026-11-27
+
+### Arreglado
+
+- `packs/toolkit/cli/rsdd_engine.py`: soporte de listas multilínea en
+  `_extract_path_list` (`Rutas permitidas` y `Contratos de solo lectura`),
+  limpieza automática de la fila del cambio archivado en `## 1. Cambios activos`
+  de `spec/STATE.md` al ejecutar `change archive`, e higiene de
+  `_clean_modified_block` para `Motivo del cambio:` multilínea.
+
+### Añadido
+
+- Extensión retrocompatible `1.2.0` (`schema_version: "1.2"`) de
+  `contracts/change-manifest.v1.md` y `change export` incluyendo
+  `acceptance_criteria` y `out_of_scope` (o `[]` si se omiten).
+- Precondición de commit base con artefactos aprobados en
+  `contracts/runtime-conformance.md` (`0.4`).
+- 3 nuevos tests unitarios en `packs/toolkit/cli/test_rsdd_engine.py`.
+
 ## [0.6.1] — 2026-11-27
 
 ### Añadido

@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-27 (cambio 007-alcance-y-objetivo-en-manifiesto)
+Última sincronización: 2026-11-27 (cambio 008-fricciones-fase2-speklay)
 
 ## 1. Propósito y fronteras
 
@@ -210,15 +210,14 @@ previa al cierre (`close-check`) y su ejecución en CI.
 
 ### [VER-R11] Consistencia de deltas, grafo de tareas y conformidad ejecutable
 
-`read_only_contracts`) en `change export` para habilitar mínimo privilegio en
-runtimes externos.
-
 Descripción: el validador comprueba que los deltas activos (`ADDED`,
 `MODIFIED`, `REMOVED`) son coherentes con las specs vivas y que las dependencias
 de `tasks.md` forman un grafo acíclico con IDs válidos. El Toolkit provee
 compilación determinista Markdown → JSON (`change export`, incluyendo
-`objective` y `scope`), fusión/archivo de Paso 9 (`change archive`), generación
-de `evidence.md` desde resultados reales (`evidence build`) y comprobación
+`objective`, `scope` en línea o multilínea, `acceptance_criteria` y
+`out_of_scope`), fusión/archivo de Paso 9 (`change archive`, limpiando la fila
+del cambio en `## 1. Cambios activos` de `STATE.md`), generación de
+`evidence.md` desde resultados reales (`evidence build`) y comprobación
 ejecutable de conformidad (`conformance`).
 
 - Escenario: delta contradictorio con spec viva
@@ -231,20 +230,20 @@ ejecutable de conformidad (`conformance`).
   - When se ejecuta `rsdd_check.py`
   - Then reporta error de ciclo en dependencias
 
-- Escenario: fusión determinista de Paso 9
-  - Given un cambio listo para cierre con deltas y `evidence.md` completo
+- Escenario: fusión determinista de Paso 9 y limpieza de `STATE.md`
+  - Given un cambio listo para cierre con deltas, `evidence.md` completo y fila activa en `STATE.md`
   - When se ejecuta `change archive`
-  - Then fusiona los deltas en las specs vivas, actualiza fechas, archiva el cambio y actualiza `STATE.md`
+  - Then fusiona los deltas en las specs vivas, actualiza fechas, archiva el cambio y limpia su fila en `## 1. Cambios activos` de `STATE.md`
 
 - Escenario: reescalado detectado al construir evidencia
   - Given resultados de ejecución donde el riesgo observado supera el declarado
   - When se ejecuta `evidence build`
   - Then genera `evidence.md` marcando reescalado obligatorio y devuelve código `2`
 
-- Escenario: exportación de `objective` y `scope` en `change export`
-  - Given un `proposal.md` con `## 1. Por qué` y campos opcionales `Rutas permitidas` y `Contratos de solo lectura`
+- Escenario: exportación de `objective`, `scope` multilínea, `acceptance_criteria` y `out_of_scope` en `change export`
+  - Given un `proposal.md` con `## 1. Por qué`, rutas en línea o multilínea, `## 5. Criterios de aceptación` y `## 6. Fuera de alcance`
   - When se ejecuta `change export`
-  - Then incluye `schema_version: "1.1"`, `objective` y `scope: { allowed_paths, read_only_contracts }` (o `[]` si se omiten)
+  - Then incluye `schema_version: "1.2"`, `objective`, `scope`, `acceptance_criteria` y `out_of_scope` (o `[]` si se omiten)
 
 ## 3. Invariantes
 
@@ -290,3 +289,4 @@ ejecutable de conformidad (`conformance`).
 | 005-studio-ingles-y-multirepo | 2026-11-27 | CI aislado para packs opcionales |
 | 006-motor-determinista-deltas-y-manifiesto | 2026-11-27 | Consistencia de deltas, grafo de tareas y conformidad ejecutable |
 | 007-alcance-y-objetivo-en-manifiesto | 2026-11-27 | Fusión automática de deltas |
+| 008-fricciones-fase2-speklay | 2026-11-27 | Fusión automática de deltas |

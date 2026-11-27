@@ -23,7 +23,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.6.1` — motor determinista de deltas, manifiesto ejecutable y
+Estado: `v0.6.2` — motor determinista de deltas, manifiesto ejecutable y
 conformidad Runtime. La metodología está en evolución; las decisiones se
 registran como ADRs y los cambios de método se tramitan como cambios R-SDD.
 

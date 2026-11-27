@@ -183,29 +183,100 @@ def _extract_constitution_gates(spec_dir: Path) -> list[str]:
 
 
 def _extract_path_list(text: str, label_prefix: str) -> list[str]:
-    m = re.search(rf"^\s*-\s*{re.escape(label_prefix)}[^:]*:\s*(.+)$", text, re.IGNORECASE | re.MULTILINE)
+    m = re.search(
+        rf"^(?P<indent>[ \t]*)-\s*{re.escape(label_prefix)}[^:]*:(?P<rest>.*)$",
+        text,
+        re.IGNORECASE | re.MULTILINE,
+    )
     if not m:
         return []
-    raw = m.group(1).strip()
-    lowered = raw.lower()
-    if any(tok in lowered for tok in ("ninguna restricción", "lista de rutas")) or lowered in (
-        "ninguno",
-        "ninguna",
-        "ninguno.",
-        "ninguna.",
-        "n/a",
-        "-",
-    ):
-        return []
-    backticked = [item.strip() for item in BACKTICK_CMD_RE.findall(raw) if item.strip()]
-    items = backticked if backticked else [p.strip(" []().") for p in raw.split(",")]
-    cleaned: list[str] = []
-    for item in items:
-        norm = item.strip()
-        if not norm or norm.lower() in ("ninguno", "ninguna", "n/a") or "|" in norm:
+
+    def _parse_tokens(raw: str) -> list[str]:
+        s = raw.strip()
+        if not s:
+            return []
+        lowered = s.lower()
+        if any(tok in lowered for tok in ("ninguna restricción", "lista de rutas")) or lowered in (
+            "ninguno",
+            "ninguna",
+            "ninguno.",
+            "ninguna.",
+            "n/a",
+            "-",
+        ):
+            return []
+        backticked = [item.strip() for item in BACKTICK_CMD_RE.findall(s) if item.strip()]
+        items = backticked if backticked else [p.strip(" []().;") for p in s.split(",")]
+        out: list[str] = []
+        for item in items:
+            norm = item.strip()
+            if not norm or norm.lower() in ("ninguno", "ninguna", "n/a") or "|" in norm:
+                continue
+            out.append(norm)
+        return out
+
+    cleaned: list[str] = _parse_tokens(m.group("rest"))
+    base_indent = len(m.group("indent"))
+    after_lines = text[m.end() :].splitlines()
+    if after_lines and after_lines[0] == "":
+        after_lines = after_lines[1:]
+
+    for line in after_lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            break
+        sub_m = re.match(r"^(?P<subindent>[ \t]*)-\s+(?P<val>.+)$", line)
+        if sub_m:
+            if len(sub_m.group("subindent")) <= base_indent:
+                break
+            cleaned.extend(_parse_tokens(sub_m.group("val")))
             continue
-        cleaned.append(norm)
-    return cleaned
+        indent = len(line) - len(line.lstrip(" \t"))
+        if indent <= base_indent:
+            break
+
+    deduped: list[str] = []
+    for item in cleaned:
+        if item not in deduped:
+            deduped.append(item)
+    return deduped
+
+
+def _extract_bullet_items(section_text: str) -> list[str]:
+    if not section_text:
+        return []
+    items: list[str] = []
+    current: list[str] | None = None
+    for line in section_text.splitlines():
+        top_m = re.match(r"^-\s+(.+)$", line)
+        if top_m:
+            if current:
+                items.append("\n".join(current).strip())
+            current = [top_m.group(1).strip()]
+            continue
+        sub_m = re.match(r"^[ \t]+-\s+(.+)$", line)
+        if sub_m and current is not None:
+            current.append("- " + sub_m.group(1).strip())
+            continue
+        cont_m = re.match(r"^[ \t]+(\S.*)$", line)
+        if cont_m and current:
+            current[-1] = current[-1] + " " + cont_m.group(1).strip()
+            continue
+    if current:
+        items.append("\n".join(current).strip())
+
+    filtered: list[str] = []
+    for item in items:
+        low = item.lower().strip(".")
+        if (
+            not item
+            or low in ("ninguno", "ninguna", "n/a")
+            or item.startswith("[Qué queda")
+            or item.startswith("RNF del cambio: [")
+        ):
+            continue
+        filtered.append(item)
+    return filtered
 
 
 def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
@@ -252,15 +323,23 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
         "allowed_paths": _extract_path_list(prop_text, "Rutas permitidas"),
         "read_only_contracts": _extract_path_list(prop_text, "Contratos de solo lectura"),
     }
+    acceptance_criteria = _extract_bullet_items(
+        rsdd_check.section(prop_text, "Criterios de aceptación") or ""
+    )
+    out_of_scope = _extract_bullet_items(
+        rsdd_check.section(prop_text, "Fuera de alcance") or ""
+    )
 
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "change_id": change_id,
         "status": status,
         "level": risk["level"],
         "override": risk["override"],
         "objective": objective,
         "scope": scope,
+        "acceptance_criteria": acceptance_criteria,
+        "out_of_scope": out_of_scope,
         "axes": axes,
         "open_questions": open_questions,
         "constitution_gates": _extract_constitution_gates(spec_dir),
@@ -271,9 +350,19 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
 
 
 def _clean_modified_block(raw_block: str) -> str:
-    lines = [
-        line for line in raw_block.splitlines() if not line.strip().startswith("Motivo del cambio:")
-    ]
+    lines: list[str] = []
+    skipping_motivo = False
+    for line in raw_block.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Motivo del cambio:"):
+            skipping_motivo = True
+            continue
+        if skipping_motivo:
+            if not stripped or stripped.startswith(("Descripción:", "#", "- ")):
+                skipping_motivo = False
+            else:
+                continue
+        lines.append(line)
     return "\n".join(lines).strip()
 
 
@@ -339,6 +428,62 @@ def _apply_delta_to_living_spec(
     return updated, summary
 
 
+def _remove_active_change_from_state(state_text: str, change_id: str) -> str:
+    sec_m = re.search(
+        r"(^##\s+1\.\s+Cambios activos[^\n]*\n)(.*?)(?=^##\s|\Z)",
+        state_text,
+        re.MULTILINE | re.DOTALL,
+    )
+    if not sec_m:
+        return state_text
+
+    body = sec_m.group(2)
+    lines = body.splitlines(keepends=True)
+    out_lines: list[str] = []
+    in_table = False
+    sep_idx: int | None = None
+    num_cols = 6
+    data_rows_kept = 0
+    removed = False
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            if not in_table:
+                in_table = True
+                out_lines.append(line)
+                continue
+            if sep_idx is None and re.match(r"^\|\s*[-: ]+\|", stripped):
+                sep_idx = len(out_lines)
+                num_cols = max(1, stripped.strip("|").count("|") + 1)
+                out_lines.append(line)
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            first_cell = cells[0].strip("`[] ") if cells else ""
+            if first_cell == change_id:
+                removed = True
+                continue
+            if first_cell and first_cell != "—":
+                data_rows_kept += 1
+            out_lines.append(line)
+        else:
+            if in_table and removed and data_rows_kept == 0 and sep_idx is not None:
+                empty_cells = ["—"] * max(1, num_cols - 1) + ["Ninguno"]
+                empty_row = "| " + " | ".join(empty_cells) + " |\n"
+                out_lines.insert(sep_idx + 1, empty_row)
+                removed = False
+            in_table = False
+            out_lines.append(line)
+
+    if in_table and removed and data_rows_kept == 0 and sep_idx is not None:
+        empty_cells = ["—"] * max(1, num_cols - 1) + ["Ninguno"]
+        empty_row = "| " + " | ".join(empty_cells) + " |\n"
+        out_lines.insert(sep_idx + 1, empty_row)
+
+    new_body = "".join(out_lines)
+    return state_text[: sec_m.start(2)] + new_body + state_text[sec_m.end(2) :]
+
+
 def archive_change(
     spec_dir: Path,
     change_id: str,
@@ -402,6 +547,7 @@ def archive_change(
     state_file = spec_dir / "STATE.md"
     if state_file.is_file():
         state_text = rsdd_check.read(state_file)
+        state_text = _remove_active_change_from_state(state_text, change_id)
         state_text = re.sub(
             r"Última sincronización de specs:[^\n]*",
             f"Última sincronización de specs: {today} ({change_id})",

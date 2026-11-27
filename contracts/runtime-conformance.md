@@ -1,6 +1,6 @@
 # Contrato de conformidad de Runtime (`Runtime-Compliant`)
 
-Versión del contrato: `0.3` | Compatible con: `R-SDD Core >= 0.2.1`
+Versión del contrato: `0.4` | Compatible con: `R-SDD Core >= 0.2.1`
 
 ## 1. Propósito
 
@@ -37,6 +37,12 @@ Un runtime conforme debe garantizar en ejecución:
 5. **Reescalado en caliente (`MET-R04`, `MET-R08`)**: si durante la ejecución
    aparece `B=2`, `E=2` o un riesgo superior al declarado, detiene el cierre,
    actualiza la clasificación y solicita aprobación humana. El nivel nunca baja.
+6. **Precondición de commit base con el cambio aprobado**: antes de lanzar
+   un agente implementador en un worktree o rama aislada, el commit base debe
+   contener ya los artefactos aprobados de `spec/changes/<id>/` (`proposal.md`,
+   `design.md`, deltas y `tasks.md`). Así el diff refleja solo cambios de
+   implementación y el control de `scope.allowed_paths` (`AGT-R04`) no produce
+   falsos positivos ni permite alterar la spec.
 
 ## 4. Salidas verificables obligatorias
 

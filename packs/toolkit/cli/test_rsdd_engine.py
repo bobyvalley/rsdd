@@ -120,9 +120,11 @@ class RsddEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             spec_dir = _setup_change_repo(Path(tmp))
             manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
-            self.assertEqual(manifest["schema_version"], "1.1")
+            self.assertEqual(manifest["schema_version"], "1.2")
             self.assertEqual(manifest["level"], 2)
             self.assertEqual(manifest["scope"], {"allowed_paths": [], "read_only_contracts": []})
+            self.assertEqual(manifest["acceptance_criteria"], [])
+            self.assertEqual(manifest["out_of_scope"], [])
             task_ids = [t["id"] for t in manifest["tasks"]]  # type: ignore[index]
             self.assertEqual(task_ids, ["T01", "T02"])
             auth_dom = manifest["domains"]["auth"]  # type: ignore[index]
@@ -259,7 +261,7 @@ class RsddEngineTests(unittest.TestCase):
                 encoding="utf-8",
             )
             manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
-            self.assertEqual(manifest["schema_version"], "1.1")
+            self.assertEqual(manifest["schema_version"], "1.2")
             self.assertEqual(manifest["objective"], "Endurecer autenticación con MFA.")
             self.assertEqual(
                 manifest["scope"],
@@ -268,6 +270,141 @@ class RsddEngineTests(unittest.TestCase):
                     "read_only_contracts": ["contracts/auth.v1.md"],
                 },
             )
+            self.assertEqual(manifest["acceptance_criteria"], [])
+            self.assertEqual(manifest["out_of_scope"], [])
+
+    def test_export_multiline_scope_acceptance_criteria_and_out_of_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 1. Por qué\nEndurecer autenticación con MFA.\n\n"
+                "## 3. Clasificación\n| Eje | Puntuación | Justificación |\n|---|---|---|\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional):\n"
+                "  - `src/auth/**`\n"
+                "  - `tests/auth/**`\n"
+                "- Contratos de solo lectura (opcional):\n"
+                "  - `contracts/auth.v1.md`\n\n"
+                "## 5. Criterios de aceptación (Given/When/Then) y RNF\n"
+                "- [AUTH-R03] Escenario: bloqueo temporal\n"
+                "  - Given 4 intentos fallidos\n"
+                "  - When falla otra vez\n"
+                "  - Then cuenta bloqueada\n"
+                "- RNF: latencia p99 < 150 ms.\n\n"
+                "## 6. Fuera de alcance de este cambio\n"
+                "- Integración con proveedores SAML externos.\n"
+                "- Cambios en el frontend móvil.\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest["schema_version"], "1.2")
+            self.assertEqual(
+                manifest["scope"],
+                {
+                    "allowed_paths": ["src/auth/**", "tests/auth/**"],
+                    "read_only_contracts": ["contracts/auth.v1.md"],
+                },
+            )
+            self.assertEqual(
+                manifest["acceptance_criteria"],
+                [
+                    "[AUTH-R03] Escenario: bloqueo temporal\n- Given 4 intentos fallidos\n- When falla otra vez\n- Then cuenta bloqueada",
+                    "RNF: latencia p99 < 150 ms.",
+                ],
+            )
+            self.assertEqual(
+                manifest["out_of_scope"],
+                [
+                    "Integración con proveedores SAML externos.",
+                    "Cambios en el frontend móvil.",
+                ],
+            )
+
+    def test_archive_change_cleans_active_changes_table_in_state(self) -> None:
+        # Caso A: único cambio activo -> restaura | — | — | — | — | — | Ninguno |
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| 001-auth-hardening | N2 | auth | agente | IN_PROGRESS | Cerrar |\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("| — | — | — | — | — | Ninguno |", state_text)
+            self.assertNotIn("| 001-auth-hardening |", state_text)
+            self.assertIn("Última sincronización de specs:", state_text)
+            self.assertIn("(001-auth-hardening)", state_text)
+
+        # Caso B: otro cambio activo permanece intacto
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| 001-auth-hardening | N2 | auth | agente | IN_PROGRESS | Cerrar |\n"
+                "| 002-otro-cambio | N1 | core | agente | DRAFT | Diseñar |\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertNotIn("| 001-auth-hardening |", state_text)
+            self.assertIn("| 002-otro-cambio | N1 | core | agente | DRAFT | Diseñar |", state_text)
+            self.assertNotIn("| — | — | — | — | — | Ninguno |", state_text)
+
+    def test_clean_modified_block_strips_multiline_motivo(self) -> None:
+        raw = (
+            "### [VER-R11] Título\n\n"
+            "Motivo del cambio: línea uno\n"
+            "línea dos huérfana.\n\n"
+            "Descripción: cuerpo limpio."
+        )
+        cleaned = rsdd_engine._clean_modified_block(raw)
+        self.assertNotIn("Motivo del cambio", cleaned)
+        self.assertNotIn("línea dos huérfana", cleaned)
+        self.assertIn("Descripción: cuerpo limpio.", cleaned)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
 Última actualización: 2026-11-27 por rsdd change archive
-Última sincronización de specs: 2026-11-27 (007-alcance-y-objetivo-en-manifiesto)
+Última sincronización de specs: 2026-11-27 (008-fricciones-fase2-speklay)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de nuevas features tras `v0.6.1`)
+Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de nuevas features tras `v0.6.2`)
 
 ## 1. Cambios activos
 
@@ -14,20 +14,21 @@ Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de 
 No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`,
 `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`,
-`005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto` y
-`007-alcance-y-objetivo-en-manifiesto` están archivados.
+`005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`,
+`007-alcance-y-objetivo-en-manifiesto` y `008-fricciones-fase2-speklay` están
+archivados.
 
 ## 2. Última acción relevante
 
 - 2026-11-26: fundación (`v0.1.0`), evidencia ejecutable (`v0.2.0`), licencia
   MIT (`v0.2.1`) y capas opcionales + contratos (`v0.3.0`).
 - 2026-11-27: `v0.4.0` (CLI + Action), `v0.5.0` (Studio + inglés + multi-repo),
-  `v0.6.0` (motor determinista de deltas/manifiesto/conformidad) y `v0.6.1`
-  (`objective` y `scope` en `change-manifest.v1` tras hallazgo real de Fase 2).
+  `v0.6.0` (motor determinista de deltas/manifiesto/conformidad), `v0.6.1`
+  (`objective` y `scope`) y `v0.6.2` (corrección de 4 fricciones reales de Fase 2).
 
 ## 3. Siguiente acción prevista
 
-- **Fase 2 (`spec/ROADMAP.md`)**: migrar y validar R-SDD `v0.6.1` en Speklay y
+- **Fase 2 (`spec/ROADMAP.md`)**: validar R-SDD `v0.6.2` en Speklay y
   cerrar al menos 3 cambios reales con `evidence.md` y `conformance` antes de
   preparar `v1.0.0`.
 

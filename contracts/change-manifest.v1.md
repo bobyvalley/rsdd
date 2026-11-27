@@ -1,6 +1,6 @@
 # Contrato de Manifiesto Ejecutable (`change-manifest.v1`)
 
-Versión: `1.1.0` | Compatible con: `R-SDD Core >= 0.5.0`
+Versión: `1.2.0` | Compatible con: `R-SDD Core >= 0.5.0`
 
 Este contrato define los dos esquemas JSON deterministas utilizados para integrar
 un runtime externo (`Runtime-Compliant`) con `R-SDD` manteniendo Markdown puro
@@ -16,7 +16,7 @@ topológicamente por `Dependencias:`):
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "change_id": "001-ejemplo",
   "status": "APPROVED",
   "level": 2,
@@ -26,6 +26,13 @@ topológicamente por `Dependencias:`):
     "allowed_paths": ["src/auth/**", "tests/auth/**"],
     "read_only_contracts": ["contracts/account-lockout.v1.md"]
   },
+  "acceptance_criteria": [
+    "[AUTH-R04] Escenario: bloqueo\n- Given 4 intentos fallidos\n- When falla el 5º intento\n- Then cuenta bloqueada 15 minutos",
+    "RNF: latencia p99 < 150 ms."
+  ],
+  "out_of_scope": [
+    "Cambios en el proveedor de identidad externo."
+  ],
   "axes": { "a": 1, "b": 1, "c": 0, "d": 1, "e": 2 },
   "open_questions": [],
   "constitution_gates": ["python -m unittest", "python scripts/rsdd_check.py --spec-dir spec --strict"],
@@ -61,9 +68,12 @@ topológicamente por `Dependencias:`):
 }
 ```
 
-> Retrocompatibilidad: si `proposal.md` no declara `Rutas permitidas` ni
-> `Contratos de solo lectura`, `allowed_paths` y `read_only_contracts` se
-> exportan como `[]`.
+> Retrocompatibilidad: `Rutas permitidas` y `Contratos de solo lectura` admiten
+> tanto lista en una línea como sub-viñetas multilínea (`  - \`ruta\``). Si
+> `proposal.md` omite `Rutas permitidas`, `Contratos de solo lectura`,
+> `## 5. Criterios de aceptación` o `## 6. Fuera de alcance`, los campos
+> correspondientes (`allowed_paths`, `read_only_contracts`, `acceptance_criteria`,
+> `out_of_scope`) se exportan como `[]`.
 
 ---
 
