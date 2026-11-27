@@ -470,6 +470,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ev_build.add_argument("change_id", help="ID del cambio activo")
     p_ev_build.add_argument("--results", required=True, help="Archivo JSON con resultados de ejecución")
     p_ev_build.add_argument("--spec-dir", default="spec")
+    p_ev_build.add_argument("--json", action="store_true", help="Imprime resumen estructurado (Esquema C) por stdout")
+    p_ev_build.add_argument("--json-out", help="Ruta opcional para guardar evidencia estructurada JSON")
 
     p_conf = sub.add_parser("conformance", help="Verifica conformidad Runtime-Compliant")
     p_conf.add_argument("--change", required=True, help="ID del cambio a verificar")
@@ -574,11 +576,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.evidence_cmd == "build":
             try:
                 results = json.loads(Path(args.results).read_text(encoding="utf-8"))
-                ev_path, rescaled = rsdd_engine.build_evidence(spec_dir, args.change_id, results)
+                json_out = Path(args.json_out) if args.json_out else None
+                ev_path, rescaled, summary = rsdd_engine.build_evidence_with_summary(
+                    spec_dir, args.change_id, results, json_out=json_out
+                )
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)
                 return 1
-            print(f"Evidencia generada: {ev_path}")
+            if args.json:
+                print(json.dumps(summary, ensure_ascii=False, indent=2))
+            else:
+                print(f"Evidencia generada: {ev_path}")
             if rescaled:
                 print("AVISO: riesgo observado supera al declarado; reescalado obligatorio requerido.", file=sys.stderr)
                 return 2

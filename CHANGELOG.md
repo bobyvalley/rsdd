@@ -10,6 +10,28 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.6.3] — 2026-11-27
+
+### Arreglado
+
+- `packs/toolkit/cli/rsdd_engine.py` y `packs/toolkit/cli/test_rsdd_engine.py`:
+  corregido `REPO_ROOT = CLI_DIR.parents[2]` (evita `FileNotFoundError` al
+  archivar un dominio nuevo sin spec viva previa).
+- `_extract_constitution_gates`: filtrados los placeholders de plantilla con
+  `[...]` o `<...>` (p. ej. `[comando, ej. npm test]`).
+- `archive_change`: corregido el regex de `Estado final del cambio:` en
+  `log.md` cuando conserva placeholders entre corchetes.
+
+### Añadido
+
+- Soporte opcional de `"tasks"` en `results.json` (`_apply_task_statuses`) y
+  flags `--json` / `--json-out` en `rsdd evidence build` (`Esquema C` `1.3.0`
+  en `contracts/change-manifest.v1.md`).
+- Cierre honesto y atómico: `build_evidence` no declara archivado previo a
+  `change archive`, y `archive_change` sella atómicamente `evidence.md`,
+  `log.md` y la checklist de cierre de `tasks.md`.
+- 4 nuevos tests unitarios en `packs/toolkit/cli/test_rsdd_engine.py`.
+
 ## [0.6.2] — 2026-11-27
 
 ### Arreglado

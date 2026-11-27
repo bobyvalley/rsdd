@@ -10,6 +10,7 @@ Implementa:
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-REPO_ROOT = CLI_DIR.parents[1]
+REPO_ROOT = CLI_DIR.parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 TEMPLATES_DIR = REPO_ROOT / "templates"
 
@@ -176,6 +177,8 @@ def _extract_constitution_gates(spec_dir: Path) -> list[str]:
     sec = rsdd_check.section(text, "Calidad") or rsdd_check.section(text, "Puertas") or ""
     cmds: list[str] = []
     for cmd in BACKTICK_CMD_RE.findall(sec):
+        if any(ch in cmd for ch in ("[", "]", "<", ">")):
+            continue
         if " " in cmd or cmd.endswith(".py"):
             if cmd not in cmds:
                 cmds.append(cmd)
@@ -532,11 +535,62 @@ def archive_change(
     if log_file.is_file():
         log_text = rsdd_check.read(log_file)
         log_text = re.sub(
-            r"Estado final del cambio:\s*[A-Z_]+",
+            r"Estado final del cambio:[^\n]*",
             "Estado final del cambio: MERGED",
             log_text,
         )
+        ev_sec_m = re.search(
+            r"(^##\s+Evidencia de cierre[^\n]*\n)(.*?)(?=^##\s|\Z)",
+            log_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        if ev_sec_m and any(tok in ev_sec_m.group(2) for tok in ("[Enlace a", "[Resumen", "Pendiente")):
+            closure_body = (
+                "\n- Expediente: [`evidence.md`](evidence.md).\n"
+                f"- Fusión y archivo: completado el {today} vía `rsdd change archive` en `spec/archive/{change_id}/`.\n"
+            )
+            log_text = log_text[: ev_sec_m.start(2)] + closure_body + log_text[ev_sec_m.end(2) :]
         log_file.write_text(log_text, encoding="utf-8")
+
+    ev_file = change_dir / "evidence.md"
+    if ev_file.is_file():
+        ev_text = rsdd_check.read(ev_file)
+        unif_m = re.search(
+            r"(^##\s+8\.\s+Unificación[^\n]*\n)(.*?)(?=^##\s|\Z)",
+            ev_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        if unif_m and any(
+            tok in unif_m.group(2)
+            for tok in ("se sella al ejecutar", "activo en", "Pendiente", "[spec/specs/")
+        ):
+            unif_domains = (
+                ", ".join(f"`spec/specs/{d}/spec.md`" for d in sorted(domain_summaries)) or "N/A"
+            )
+            unif_body = (
+                f"\n- Deltas fusionados en: {unif_domains}.\n"
+                f"- `STATE.md` actualizado: {today} ({change_id}).\n"
+                f"- Cambio archivado en: `spec/archive/{change_id}/`.\n"
+                "- Versión / changelog: según corresponda.\n"
+            )
+            ev_text = ev_text[: unif_m.start(2)] + unif_body + ev_text[unif_m.end(2) :]
+            ev_file.write_text(ev_text, encoding="utf-8")
+
+    tasks_file = change_dir / "tasks.md"
+    if tasks_file.is_file():
+        tasks_text = rsdd_check.read(tasks_file)
+        if not re.search(r"^\s*-\s*\[\s\]\s+T\d+\b", tasks_text, re.MULTILINE):
+            chk_m = re.search(
+                r"(^##\s+Checklist de cierre[^\n]*\n)(.*?)(?=^##\s|\Z)",
+                tasks_text,
+                re.MULTILINE | re.DOTALL,
+            )
+            if chk_m:
+                sealed_chk = re.sub(
+                    r"^(\s*-\s*)\[\s\]", r"\1[x]", chk_m.group(2), flags=re.MULTILINE
+                )
+                tasks_text = tasks_text[: chk_m.start(2)] + sealed_chk + tasks_text[chk_m.end(2) :]
+                tasks_file.write_text(tasks_text, encoding="utf-8")
 
     archive_dest = spec_dir / "archive" / change_id
     archive_dest.parent.mkdir(parents=True, exist_ok=True)
@@ -568,12 +622,63 @@ def archive_change(
     }
 
 
-def build_evidence(
+VALID_TASK_STATUSES = {
+    "PENDING",
+    "IN_PROGRESS",
+    "DONE",
+    "DONE_WITH_CONCERNS",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+}
+
+
+def _apply_task_statuses(tasks_file: Path, task_updates: list[dict[str, object]]) -> list[str]:
+    if not tasks_file.is_file() or not task_updates:
+        return []
+    text = rsdd_check.read(tasks_file)
+    updated_ids: list[str] = []
+    for item in task_updates:
+        if not isinstance(item, dict):
+            continue
+        tid = str(item.get("id", "")).strip()
+        if not tid:
+            continue
+        status = str(item.get("status", "DONE")).strip().upper()
+        if status not in VALID_TASK_STATUSES:
+            raise ValueError(f"Estado de tarea inválido para {tid}: '{status}'")
+        mark = "x" if status in ("DONE", "DONE_WITH_CONCERNS") else " "
+        pattern = re.compile(
+            rf"^(\s*-\s*\[)[ xX](\]\s+{re.escape(tid)}\b.+?)(?=\n\s*-\s*\[[ xX]\]\s+T\d+\b|\n##\s|\Z)",
+            re.MULTILINE | re.DOTALL,
+        )
+
+        def _repl(match: re.Match[str]) -> str:
+            body = re.sub(
+                r"^(\s*Estado:\s*)[^\n]*$",
+                rf"\g<1>{status}",
+                match.group(2),
+                count=1,
+                flags=re.MULTILINE,
+            )
+            return f"{match.group(1)}{mark}{body}"
+
+        new_text, count = pattern.subn(_repl, text, count=1)
+        if count:
+            text = new_text
+            updated_ids.append(tid)
+    if updated_ids:
+        tasks_file.write_text(text, encoding="utf-8")
+    return updated_ids
+
+
+def build_evidence_with_summary(
     spec_dir: Path,
     change_id: str,
     results: dict[str, object],
-) -> tuple[Path, bool]:
-    """Genera evidence.md desde resultados reales y detecta reescalado obligatorio."""
+    *,
+    json_out: Path | None = None,
+) -> tuple[Path, bool, dict[str, object]]:
+    """Genera evidence.md + resumen estructurado (Esquema C) y actualiza tasks.md si aplica."""
     change_dir = spec_dir / "changes" / change_id
     if not change_dir.is_dir():
         raise FileNotFoundError(f"No existe el cambio {change_dir}")
@@ -702,9 +807,9 @@ def build_evidence(
             "",
             "## 8. Unificación",
             "",
-            f"- Deltas fusionados en: {', '.join(f'spec/specs/{d}/spec.md' for d in domains) or 'N/A'}.",
-            f"- `STATE.md` actualizado: {today} ({change_id}).",
-            f"- Cambio archivado en: `spec/archive/{change_id}/`.",
+            f"- Deltas a fusionar en: {', '.join(f'spec/specs/{d}/spec.md' for d in domains) or 'N/A'} (se sella al ejecutar `change archive`).",
+            "- `STATE.md`: se actualiza al ejecutar `change archive`.",
+            f"- Cambio archivado en: activo en `spec/changes/{change_id}/` (destino `spec/archive/{change_id}/`).",
             "- Versión / changelog: según corresponda.",
             "",
         ]
@@ -712,6 +817,54 @@ def build_evidence(
 
     ev_path = change_dir / "evidence.md"
     ev_path.write_text(content, encoding="utf-8")
+
+    task_updates = results.get("tasks") or []
+    tasks_updated = (
+        _apply_task_statuses(change_dir / "tasks.md", task_updates)
+        if isinstance(task_updates, list)
+        else []
+    )
+
+    try:
+        rel_ev = ev_path.relative_to(spec_dir.parent).as_posix()
+    except ValueError:
+        rel_ev = str(ev_path)
+
+    summary: dict[str, object] = {
+        "schema_version": "1.3",
+        "change_id": change_id,
+        "evidence_path": rel_ev,
+        "date": today,
+        "base": base,
+        "head": head,
+        "declared_level": declared_level,
+        "observed_level": observed_level,
+        "final_level": final_level,
+        "override": bool(obs_risk["override"]),
+        "rescaled": rescaled,
+        "gates": gates if isinstance(gates, list) else [],
+        "matrix": matrix if isinstance(matrix, list) else [],
+        "review": review if isinstance(review, dict) else {},
+        "tasks_updated": tasks_updated,
+    }
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    return ev_path, rescaled, summary
+
+
+def build_evidence(
+    spec_dir: Path,
+    change_id: str,
+    results: dict[str, object],
+    *,
+    json_out: Path | None = None,
+) -> tuple[Path, bool]:
+    """Genera evidence.md desde resultados reales y detecta reescalado obligatorio."""
+    ev_path, rescaled, _ = build_evidence_with_summary(
+        spec_dir, change_id, results, json_out=json_out
+    )
     return ev_path, rescaled
 
 

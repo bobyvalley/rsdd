@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
 Última actualización: 2026-11-27 por rsdd change archive
-Última sincronización de specs: 2026-11-27 (008-fricciones-fase2-speklay)
+Última sincronización de specs: 2026-11-27 (009-cierre-atomico-y-bugs-motor)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de nuevas features tras `v0.6.2`)
+Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de nuevas features tras `v0.6.3`)
 
 ## 1. Cambios activos
 
@@ -15,8 +15,8 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`,
 `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`,
 `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`,
-`007-alcance-y-objetivo-en-manifiesto` y `008-fricciones-fase2-speklay` están
-archivados.
+`007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay` y
+`009-cierre-atomico-y-bugs-motor` están archivados.
 
 ## 2. Última acción relevante
 
@@ -24,11 +24,12 @@ archivados.
   MIT (`v0.2.1`) y capas opcionales + contratos (`v0.3.0`).
 - 2026-11-27: `v0.4.0` (CLI + Action), `v0.5.0` (Studio + inglés + multi-repo),
   `v0.6.0` (motor determinista de deltas/manifiesto/conformidad), `v0.6.1`
-  (`objective` y `scope`) y `v0.6.2` (corrección de 4 fricciones reales de Fase 2).
+  (`objective` y `scope`), `v0.6.2` (4 fricciones de Fase 2) y `v0.6.3`
+  (cierre atómico y corrección de bugs del motor).
 
 ## 3. Siguiente acción prevista
 
-- **Fase 2 (`spec/ROADMAP.md`)**: validar R-SDD `v0.6.2` en Speklay y
+- **Fase 2 (`spec/ROADMAP.md`)**: validar R-SDD `v0.6.3` en Speklay y
   cerrar al menos 3 cambios reales con `evidence.md` y `conformance` antes de
   preparar `v1.0.0`.
 

@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-27 (cambio 008-fricciones-fase2-speklay)
+Última sincronización: 2026-11-27 (cambio 009-cierre-atomico-y-bugs-motor)
 
 ## 1. Propósito y fronteras
 
@@ -213,11 +213,12 @@ previa al cierre (`close-check`) y su ejecución en CI.
 Descripción: el validador comprueba que los deltas activos (`ADDED`,
 `MODIFIED`, `REMOVED`) son coherentes con las specs vivas y que las dependencias
 de `tasks.md` forman un grafo acíclico con IDs válidos. El Toolkit provee
-compilación determinista Markdown → JSON (`change export`, incluyendo
-`objective`, `scope` en línea o multilínea, `acceptance_criteria` y
-`out_of_scope`), fusión/archivo de Paso 9 (`change archive`, limpiando la fila
-del cambio en `## 1. Cambios activos` de `STATE.md`), generación de
-`evidence.md` desde resultados reales (`evidence build`) y comprobación
+compilación determinista Markdown → JSON (`change export`, filtrando placeholders
+de plantilla), fusión/archivo atómico de Paso 9 (`change archive`, creando
+specs vivas nuevas desde plantilla si no existen, sellando `log.md`,
+`evidence.md`, checklist de `tasks.md` y limpiando `STATE.md`), generación de
+`evidence.md` desde resultados reales (`evidence build`, con actualización
+opcional de `tasks.md` y salida JSON estructurada `Esquema C`) y comprobación
 ejecutable de conformidad (`conformance`).
 
 - Escenario: delta contradictorio con spec viva
@@ -230,10 +231,10 @@ ejecutable de conformidad (`conformance`).
   - When se ejecuta `rsdd_check.py`
   - Then reporta error de ciclo en dependencias
 
-- Escenario: fusión determinista de Paso 9 y limpieza de `STATE.md`
-  - Given un cambio listo para cierre con deltas, `evidence.md` completo y fila activa en `STATE.md`
+- Escenario: fusión determinista de Paso 9, dominio nuevo y cierre atómico
+  - Given un cambio listo para cierre (incluso con un dominio nuevo sin spec viva previa) y `log.md`/`evidence.md`/`tasks.md` pendientes de sellado
   - When se ejecuta `change archive`
-  - Then fusiona los deltas en las specs vivas, actualiza fechas, archiva el cambio y limpia su fila en `## 1. Cambios activos` de `STATE.md`
+  - Then crea o actualiza las specs vivas desde `templates/spec-viva.md`, sella `log.md` (`MERGED` sin placeholders), `## 8. Unificación` en `evidence.md`, la checklist de `tasks.md`, archiva el cambio y limpia `## 1. Cambios activos` en `STATE.md`
 
 - Escenario: reescalado detectado al construir evidencia
   - Given resultados de ejecución donde el riesgo observado supera el declarado
@@ -241,9 +242,14 @@ ejecutable de conformidad (`conformance`).
   - Then genera `evidence.md` marcando reescalado obligatorio y devuelve código `2`
 
 - Escenario: exportación de `objective`, `scope` multilínea, `acceptance_criteria` y `out_of_scope` en `change export`
-  - Given un `proposal.md` con `## 1. Por qué`, rutas en línea o multilínea, `## 5. Criterios de aceptación` y `## 6. Fuera de alcance`
+  - Given un `proposal.md` con `## 1. Por qué`, rutas en línea o multilínea, `## 5. Criterios de aceptación` y `## 6. Fuera de alcance`, y `CONSTITUTION.md` con posibles placeholders
   - When se ejecuta `change export`
-  - Then incluye `schema_version: "1.2"`, `objective`, `scope`, `acceptance_criteria` y `out_of_scope` (o `[]` si se omiten)
+  - Then incluye `schema_version: "1.2"`, `objective`, `scope`, `acceptance_criteria`, `out_of_scope` y `constitution_gates` sin placeholders
+
+- Escenario: actualización de `tasks.md` y salida JSON estructurada en `evidence build`
+  - Given `results.json` con el bloque opcional `"tasks"` y los flags `--json` o `--json-out`
+  - When se ejecuta `evidence build`
+  - Then actualiza los estados de `tasks.md`, emite el `Esquema C` (`1.3`) y genera `evidence.md` sin declarar archivado previo a `change archive`
 
 ## 3. Invariantes
 
@@ -290,3 +296,4 @@ ejecutable de conformidad (`conformance`).
 | 006-motor-determinista-deltas-y-manifiesto | 2026-11-27 | Consistencia de deltas, grafo de tareas y conformidad ejecutable |
 | 007-alcance-y-objetivo-en-manifiesto | 2026-11-27 | Fusión automática de deltas |
 | 008-fricciones-fase2-speklay | 2026-11-27 | Fusión automática de deltas |
+| 009-cierre-atomico-y-bugs-motor | 2026-11-27 | Fusión automática de deltas |

@@ -12,7 +12,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-REPO_ROOT = CLI_DIR.parents[1]
+REPO_ROOT = CLI_DIR.parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 for extra in (CLI_DIR, SCRIPTS_DIR):
     if str(extra) not in sys.path:
@@ -405,6 +405,163 @@ class RsddEngineTests(unittest.TestCase):
         self.assertNotIn("Motivo del cambio", cleaned)
         self.assertNotIn("línea dos huérfana", cleaned)
         self.assertIn("Descripción: cuerpo limpio.", cleaned)
+
+    def test_archive_change_creates_new_domain_living_spec_from_template(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            billing_delta = spec_dir / "changes" / "001-auth-hardening" / "specs" / "billing"
+            billing_delta.mkdir(parents=True)
+            (billing_delta / "spec.md").write_text(
+                "# DELTA\n\n## ADDED\n### [BILL-R01] Facturación básica\n\n"
+                "Descripción: emite factura.\n\n"
+                "- Escenario: emisión\n  - Given pedido pagado\n  - When cierra\n  - Then genera factura\n",
+                encoding="utf-8",
+            )
+            tasks_file = spec_dir / "changes" / "001-auth-hardening" / "tasks.md"
+            tasks_file.write_text(
+                tasks_file.read_text(encoding="utf-8")
+                + "\n- [x] T03  Facturación\n      Cubre: [BILL-R01]\n      Verificación: unittest\n      Dependencias: [T02]\n      Asignable a: [backend]\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "BILL-R01", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            living_billing = spec_dir / "specs" / "billing" / "spec.md"
+            self.assertTrue(living_billing.is_file())
+            self.assertIn("### [BILL-R01]", living_billing.read_text(encoding="utf-8"))
+            with redirect_stdout(io.StringIO()):
+                rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
+            self.assertEqual(rc, 0)
+
+    def test_export_filters_placeholder_constitution_gates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            (spec_dir / "CONSTITUTION.md").write_text(
+                "# CONSTITUTION\n\n## 3. Calidad\n\n"
+                "- `[comando, ej. npm test]`\n"
+                "- `python -m unittest`\n",
+                encoding="utf-8",
+            )
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest["constitution_gates"], ["python -m unittest"])
+
+    def test_evidence_build_updates_tasks_and_emits_structured_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            tasks_file = spec_dir / "changes" / "001-auth-hardening" / "tasks.md"
+            tasks_file.write_text(
+                "# TASKS\n\n"
+                "- [ ] T01  Añadir bloqueo\n      Cubre: [AUTH-R03]\n      Verificación: unittest\n      Dependencias: [Ninguna]\n      Asignable a: [backend]\n      Estado: [PENDING | IN_PROGRESS | DONE]\n\n"
+                "- [ ] T02  Aplicar MFA\n      Cubre: [AUTH-R01]\n      Verificación: unittest\n      Dependencias: [T01]\n      Asignable a: [backend]\n      Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            results_file = root / "results.json"
+            json_out = root / "out" / "evidence.json"
+            results_file.write_text(
+                json.dumps(
+                    {
+                        "base": "aaa111",
+                        "head": "bbb222",
+                        "matrix": [
+                            {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                            {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                        ],
+                        "tasks": [
+                            {"id": "T01", "status": "DONE"},
+                            {"id": "T02", "status": "DONE"},
+                        ],
+                        "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = rsdd.main(
+                    [
+                        "evidence",
+                        "build",
+                        "001-auth-hardening",
+                        "--results",
+                        str(results_file),
+                        "--spec-dir",
+                        str(spec_dir),
+                        "--json",
+                        "--json-out",
+                        str(json_out),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            summary = json.loads(buf.getvalue())
+            self.assertEqual(summary["schema_version"], "1.3")
+            self.assertEqual(summary["tasks_updated"], ["T01", "T02"])
+            self.assertTrue(json_out.is_file())
+            self.assertEqual(json.loads(json_out.read_text(encoding="utf-8"))["change_id"], "001-auth-hardening")
+            tasks_text = tasks_file.read_text(encoding="utf-8")
+            self.assertIn("- [x] T01", tasks_text)
+            self.assertIn("- [x] T02", tasks_text)
+            self.assertNotIn("Estado: PENDING", tasks_text)
+            self.assertNotIn("[PENDING | IN_PROGRESS | DONE]", tasks_text)
+            ev_text = (spec_dir / "changes" / "001-auth-hardening" / "evidence.md").read_text(encoding="utf-8")
+            self.assertIn("se sella al ejecutar `change archive`", ev_text)
+
+    def test_archive_change_atomically_seals_log_evidence_and_tasks_checklist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            change_dir = spec_dir / "changes" / "001-auth-hardening"
+            (change_dir / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: [IN_PROGRESS | MERGED | ABANDONED]\n\n"
+                "## Evidencia de cierre\n\n- [Enlace a evidence.md]\n",
+                encoding="utf-8",
+            )
+            (change_dir / "tasks.md").write_text(
+                (change_dir / "tasks.md").read_text(encoding="utf-8")
+                + "\n## Checklist de cierre del cambio (Pasos 8 y 9)\n\n"
+                "- [ ] Capa 1 en verde\n- [ ] `STATE.md` actualizado\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            arch = spec_dir / "archive" / "001-auth-hardening"
+            log_text = (arch / "log.md").read_text(encoding="utf-8")
+            self.assertIn("Estado final del cambio: MERGED", log_text)
+            self.assertNotIn("[Enlace a", log_text)
+            ev_text = (arch / "evidence.md").read_text(encoding="utf-8")
+            self.assertIn("Cambio archivado en: `spec/archive/001-auth-hardening/`.", ev_text)
+            self.assertNotIn("se sella al ejecutar", ev_text)
+            tasks_text = (arch / "tasks.md").read_text(encoding="utf-8")
+            self.assertIn("- [x] Capa 1 en verde", tasks_text)
+            self.assertIn("- [x] `STATE.md` actualizado", tasks_text)
+            with redirect_stdout(io.StringIO()):
+                rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
+            self.assertEqual(rc, 0)
 
 
 if __name__ == "__main__":

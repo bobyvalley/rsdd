@@ -1,6 +1,6 @@
 # Contrato de Manifiesto Ejecutable (`change-manifest.v1`)
 
-Versión: `1.2.0` | Compatible con: `R-SDD Core >= 0.5.0`
+Versión: `1.3.0` | Compatible con: `R-SDD Core >= 0.5.0`
 
 Este contrato define los dos esquemas JSON deterministas utilizados para integrar
 un runtime externo (`Runtime-Compliant`) con `R-SDD` manteniendo Markdown puro
@@ -73,7 +73,8 @@ topológicamente por `Dependencias:`):
 > `proposal.md` omite `Rutas permitidas`, `Contratos de solo lectura`,
 > `## 5. Criterios de aceptación` o `## 6. Fuera de alcance`, los campos
 > correspondientes (`allowed_paths`, `read_only_contracts`, `acceptance_criteria`,
-> `out_of_scope`) se exportan como `[]`.
+> `out_of_scope`) se exportan como `[]`. `constitution_gates` filtra además
+> placeholders de plantilla (`[...]`, `<...>`).
 
 ---
 
@@ -112,10 +113,43 @@ Entrada estructurada que un runtime entrega para generar
       "d": "Un equipo",
       "e": "Seguridad"
     }
-  }
+  },
+  "tasks": [
+    { "id": "T01", "status": "DONE" }
+  ]
 }
 ```
 
-Si `observed_risk` produce un nivel mayor que el declarado en `proposal.md`,
-`evidence build` genera `evidence.md` marcando reescalado obligatorio y devuelve
-código de salida `2`.
+El campo `"tasks"` es opcional: si se proporciona, `evidence build` actualiza
+los checkboxes (`[x]` para `DONE`/`DONE_WITH_CONCERNS`) y el campo `Estado:` en
+`spec/changes/<id>/tasks.md`. Si `observed_risk` produce un nivel mayor que el
+declarado en `proposal.md`, `evidence build` genera `evidence.md` marcando
+reescalado obligatorio y devuelve código de salida `2`.
+
+---
+
+## Esquema C — Salida estructurada de evidencia (`rsdd evidence build <id> --results <json> [--json] [--json-out <ruta>]`)
+
+Compilación JSON de solo lectura opcional para runtimes externos y CI
+(`evidence.md` sigue siendo la fuente única de verdad en `/spec` según
+`ADR-0009`):
+
+```json
+{
+  "schema_version": "1.3",
+  "change_id": "001-ejemplo",
+  "evidence_path": "spec/changes/001-ejemplo/evidence.md",
+  "date": "2026-11-27",
+  "base": "e492bf5",
+  "head": "abc1234",
+  "declared_level": 2,
+  "observed_level": 2,
+  "final_level": 2,
+  "override": false,
+  "rescaled": false,
+  "gates": [],
+  "matrix": [],
+  "review": {},
+  "tasks_updated": ["T01"]
+}
+```
