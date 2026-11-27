@@ -197,6 +197,20 @@ class RsddCliTests(unittest.TestCase):
         self.assertEqual(status_rc, 0)
         self.assertIn("Specs vivas:", out.getvalue())
 
+    def test_version_flag_and_pyproject_zero_dependencies(self) -> None:
+        import tomllib
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            with self.assertRaises(SystemExit) as cm:
+                rsdd.main(["--version"])
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("rsdd 1.0.0", out.getvalue())
+
+        pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(pyproject["project"]["version"], "1.0.0")
+        self.assertEqual(pyproject["project"]["dependencies"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,12 @@ jobs:
       - name: Run toolkit CLI unit tests
         run: python -m unittest discover -s packs/toolkit/cli -p "test_*.py" -v
 
+      - name: Run Runtime-Compliant conformance suite
+        run: python -m unittest discover -s contracts/conformance -p "test_*.py" -v
+
+      - name: Check CLI version
+        run: python packs/toolkit/cli/rsdd.py --version
+
       - name: Validate methodology spec (via Toolkit Action)
         uses: ./packs/toolkit/action
         with:

@@ -459,6 +459,23 @@ class RsddCheckTests(unittest.TestCase):
             report = run_check(spec_dir, root)
             self.assertTrue(any("inexistente 'T99'" in e for e in report.errors), report.errors)
 
+    def test_merged_log_with_placeholders_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            arch = spec_dir / "archive" / "001-demo"
+            arch.mkdir(parents=True)
+            (arch / "log.md").write_text(
+                "# LOG\n\nEstado final del cambio: MERGED\n\n- [Tarea TXX] pendiente\n",
+                encoding="utf-8",
+            )
+            report = run_check(spec_dir, root)
+            self.assertEqual(report.errors, [])
+            self.assertTrue(
+                any("placeholders de plantilla" in w for w in report.warnings),
+                report.warnings,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

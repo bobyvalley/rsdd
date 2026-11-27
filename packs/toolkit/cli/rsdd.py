@@ -22,7 +22,29 @@ from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-REPO_ROOT = CLI_DIR.parents[2]
+
+
+def _resolve_repo_root() -> Path:
+    local_root = CLI_DIR.parents[2]
+    if (local_root / "templates").is_dir():
+        return local_root
+    shared_root = Path(sys.prefix) / "share" / "rsdd"
+    if (shared_root / "templates").is_dir():
+        return shared_root
+    return local_root
+
+
+def get_version() -> str:
+    for candidate in (
+        _resolve_repo_root() / "VERSION",
+        Path(sys.prefix) / "share" / "rsdd" / "VERSION",
+    ):
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8").strip() or "1.0.0"
+    return "1.0.0"
+
+
+REPO_ROOT = _resolve_repo_root()
 TEMPLATES_DIR = REPO_ROOT / "templates"
 DELIVERY_TEMPLATES_DIR = REPO_ROOT / "packs" / "delivery" / "templates"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -307,8 +329,13 @@ def close_check(spec_dir: Path, change_id: str) -> rsdd_check.Report:
         if pending_tasks > 0:
             report.error(f"{change_id}/tasks.md: quedan {pending_tasks} tarea(s) sin completar")
 
-    if not (change_dir / "log.md").is_file():
+    log_file = change_dir / "log.md"
+    if not log_file.is_file():
         report.error(f"{change_id}: falta log.md")
+    else:
+        log_text = rsdd_check.read(log_file)
+        if any(ph in log_text for ph in ("[Tarea TXX]", "[Fecha]", "[Enlace a")):
+            report.warn(f"{change_id}/log.md: contiene placeholders de plantilla sin completar")
 
     if level >= 2:
         if not (change_dir / "design.md").is_file():
@@ -413,6 +440,7 @@ def _cmd_classify(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="rsdd", description="CLI ligera de R-SDD Toolkit.")
+    parser.add_argument("--version", action="version", version=f"rsdd {get_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Inicializa R-SDD en un proyecto")

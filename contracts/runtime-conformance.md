@@ -1,6 +1,6 @@
 # Contrato de conformidad de Runtime (`Runtime-Compliant`)
 
-Versión del contrato: `0.4` | Compatible con: `R-SDD Core >= 0.2.1`
+Versión del contrato: `1.0.0` | Compatible con: `R-SDD Core >= 1.0.0`
 
 ## 1. Propósito
 
@@ -70,6 +70,9 @@ python packs/toolkit/cli/rsdd.py conformance --spec-dir spec --change <NNN-slug>
 ```
 
 El código de salida de ambos comandos debe ser `0`.
+
+La suite ejecutable oficial de certificación (`Runtime-Compliant`) está
+disponible en [`conformance/README.md`](conformance/README.md).
 
 Para consumir los requisitos y tareas en formato JSON determinista y generar
 `evidence.md` desde resultados reales, consulta

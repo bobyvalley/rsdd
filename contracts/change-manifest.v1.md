@@ -1,6 +1,6 @@
 # Contrato de Manifiesto Ejecutable (`change-manifest.v1`)
 
-Versión: `1.3.0` | Compatible con: `R-SDD Core >= 0.5.0`
+Versión: `1.3.0` | Compatible con: `R-SDD Core >= 0.5.0` (estable para `R-SDD 1.0.0`)
 
 Este contrato define los dos esquemas JSON deterministas utilizados para integrar
 un runtime externo (`Runtime-Compliant`) con `R-SDD` manteniendo Markdown puro
@@ -142,6 +142,7 @@ Compilación JSON de solo lectura opcional para runtimes externos y CI
   "date": "2026-11-27",
   "base": "e492bf5",
   "head": "abc1234",
+  "diff_hash": "sha256:... (`git diff e492bf5..abc1234`)",
   "declared_level": 2,
   "observed_level": 2,
   "final_level": 2,

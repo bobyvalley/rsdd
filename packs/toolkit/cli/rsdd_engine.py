@@ -10,6 +10,7 @@ Implementa:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -20,15 +21,18 @@ from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-REPO_ROOT = CLI_DIR.parents[2]
+if str(CLI_DIR) not in sys.path:
+    sys.path.insert(0, str(CLI_DIR))
+
+import rsdd  # noqa: E402
+
+REPO_ROOT = rsdd._resolve_repo_root()
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 TEMPLATES_DIR = REPO_ROOT / "templates"
 
-for extra in (CLI_DIR, SCRIPTS_DIR):
-    if str(extra) not in sys.path:
-        sys.path.insert(0, str(extra))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
-import rsdd  # noqa: E402
 import rsdd_check  # noqa: E402
 
 TASK_BLOCK_RE = re.compile(
@@ -487,6 +491,28 @@ def _remove_active_change_from_state(state_text: str, change_id: str) -> str:
     return state_text[: sec_m.start(2)] + new_body + state_text[sec_m.end(2) :]
 
 
+def _append_archive_event_to_state(state_text: str, change_id: str, today: str) -> str:
+    sec_m = re.search(
+        r"(^##\s+2\.\s+Última acción relevante[^\n]*\n)(.*?)(?=^##\s|\Z)",
+        state_text,
+        re.MULTILINE | re.DOTALL,
+    )
+    if not sec_m:
+        return state_text
+    body = sec_m.group(2)
+    if change_id in body:
+        return state_text
+    event_line = f"- {today}: archivado cambio `{change_id}` vía `rsdd change archive`.\n"
+    stripped = body.strip()
+    if stripped.startswith("- [Fecha/hora]:"):
+        new_body = "\n" + event_line + "\n"
+    else:
+        new_body = "\n" + event_line + body.lstrip("\n")
+        if not new_body.endswith("\n\n") and sec_m.end(2) < len(state_text):
+            new_body = new_body.rstrip("\n") + "\n\n"
+    return state_text[: sec_m.start(2)] + new_body + state_text[sec_m.end(2) :]
+
+
 def archive_change(
     spec_dir: Path,
     change_id: str,
@@ -602,6 +628,7 @@ def archive_change(
     if state_file.is_file():
         state_text = rsdd_check.read(state_file)
         state_text = _remove_active_change_from_state(state_text, change_id)
+        state_text = _append_archive_event_to_state(state_text, change_id, today)
         state_text = re.sub(
             r"Última sincronización de specs:[^\n]*",
             f"Última sincronización de specs: {today} ({change_id})",
@@ -671,6 +698,28 @@ def _apply_task_statuses(tasks_file: Path, task_updates: list[dict[str, object]]
     return updated_ids
 
 
+def _compute_diff_hash(repo_root: Path, base: str, head: str) -> str:
+    fallback = f"`git diff {base}..{head}`"
+    if not base or not head or base == head:
+        return fallback
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(repo_root), "diff", f"{base}..{head}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0:
+            digest = hashlib.sha256(res.stdout.encode("utf-8")).hexdigest()
+            return f"sha256:{digest} (`git diff {base}..{head}`)"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return fallback
+
+
 def build_evidence_with_summary(
     spec_dir: Path,
     change_id: str,
@@ -707,6 +756,7 @@ def build_evidence_with_summary(
     today = date.today().isoformat()
     base = str(results.get("base") or rsdd._git_short_head(spec_dir.parent) or "HEAD~1")
     head = str(results.get("head") or rsdd._git_short_head(spec_dir.parent) or "HEAD")
+    diff_hash_line = _compute_diff_hash(spec_dir.parent, base, head)
 
     gates = results.get("gates") or []
     gate_rows = [
@@ -761,7 +811,7 @@ def build_evidence_with_summary(
             "",
             f"- Base: `{base}`.",
             f"- Cabeza revisada: `{head}`.",
-            f"- Hash del diff: `git diff {base}..{head}`.",
+            f"- Hash del diff: {diff_hash_line}.",
             f"- Referencia de spec: `spec/specs/` sincronizada con `{change_id}`.",
             "- Invariante: si el candidato cambia después de la revisión, esta evidencia deja de ser válida y se repite la Capa 3.",
             "",
@@ -837,6 +887,7 @@ def build_evidence_with_summary(
         "date": today,
         "base": base,
         "head": head,
+        "diff_hash": diff_hash_line,
         "declared_level": declared_level,
         "observed_level": observed_level,
         "final_level": final_level,

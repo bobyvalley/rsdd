@@ -10,6 +10,37 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.0.0] — 2026-11-28
+
+### Estabilización y hitos
+
+- **Cierre de Fase 2 (validación en proyecto real)**: completados 3 cambios
+  reales en Speklay y piloto (`001-rsdd-runtime-migration`,
+  `002-rsdd-evidence-v063` y `002-rsdd-archive-conformance`) con `evidence.md` y
+  conformidad `RUNTIME-COMPLIANT`. Se levanta la congelación temporal de features.
+- **Cierre de Fase 5 (`v1.0.0`)**: especificación `R-SDD Core 1.0.0` y contratos
+  públicos congelados (`runtime-conformance.md` `1.0.0`, `multi-repo-guide.md`
+  `1.0.0`, `change-manifest.v1.md` `1.3.0`), respaldados por `ADR-0010` y 100%
+  retrocompatibles con `0.6.x`.
+
+### Añadido
+
+- **Empaquetado CLI sin dependencias (`ADR-0004`)**: `pyproject.toml`
+  (`dependencies = []`), paquetes Python (`__init__.py`), `_resolve_repo_root()`
+  y flag `rsdd --version`.
+- **Suite oficial `Runtime-Compliant`**: `contracts/conformance/` (5 tests
+  ejecutables) integrada en `.github/workflows/rsdd.yml`.
+- **Guías de adopción y migración**: `docs/14-adopcion-brownfield.md` y
+  `docs/15-migracion-v1.md` (`0.x → 1.0.0`, `ADR-0003`).
+- **Acabado de Fase 2**:
+  - `rsdd_engine.py`: cálculo de `sha256` real del diff (`git diff base..head`)
+    en `evidence build` (`diff_hash` en Esquema C) y registro automático del
+    evento de archivo en `## 2. Última acción relevante` de `spec/STATE.md`.
+  - `rsdd_check.py` y `close-check`: aviso (`WARN`) si un `log.md` `MERGED` o
+    en cierre conserva placeholders (`[Tarea TXX]`, `[Fecha]`, `[Enlace a`).
+  - Nuevos tests unitarios en `test_rsdd_check.py`, `test_rsdd_cli.py` y
+    `test_rsdd_engine.py`.
+
 ## [0.6.3] — 2026-11-27
 
 ### Arreglado

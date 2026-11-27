@@ -1,8 +1,8 @@
 # R-SDD Documentation (English)
 
 > **Canonical notice (`ADR-0002`)**: Spanish (`/spec`) is the canonical
-> normative source of R-SDD. This English guide explains `v0.5.0`; if any
-> discrepancy arises, the Spanish specification in [`/spec`](../../spec/)
+> normative source of R-SDD. This English guide covers `v1.0.0` (core model);
+> if any discrepancy arises, the Spanish specification in [`/spec`](../../spec/)
 > prevails.
 
 ## Guides

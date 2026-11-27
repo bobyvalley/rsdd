@@ -15,10 +15,11 @@
 - Objetivo verificable: al menos 3 cambios Nivel 1–2 cerrados con `evidence.md`
   real en 1–2 proyectos reales (incluyendo prueba de conformidad con un runtime
   externo) y registro priorizado de fricciones.
-- Estado: PENDING
+- Estado: DONE
 - Dependencias: Fase 1 completada.
-- Regla vigente: **congelación de nuevas features en R-SDD tras `v0.6.0` hasta
-  completar esta fase**.
+- Evidencia real: 3 cambios cerrados con `evidence.md` y `RUNTIME-COMPLIANT`
+  en Speklay y piloto (`001-rsdd-runtime-migration`, `002-rsdd-evidence-v063` y
+  `002-rsdd-archive-conformance`). Se levanta la congelación temporal.
 
 ## Fase 3: `v0.4.0` — Toolkit ejecutable (CLI ligera + GitHub Action)
 
@@ -57,8 +58,10 @@
 - Objetivo verificable: especificación `Core` y suite de conformidad
   `Runtime-Compliant` congeladas, guía de migración publicada y al menos dos
   implementaciones reales conformes.
-- Estado: PENDING
+- Estado: DONE
 - Dependencias: Fase 4 completada + RFC MAJOR aprobado.
+- Cambios incluidos:
+  - [x] `010-estabilizacion-v100` (Nivel 2)
 
 ## Reglas
 

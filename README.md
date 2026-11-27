@@ -23,9 +23,9 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.6.3` — motor determinista de deltas, manifiesto ejecutable y
-conformidad Runtime. La metodología está en evolución; las decisiones se
-registran como ADRs y los cambios de método se tramitan como cambios R-SDD.
+Estado: `v1.0.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+determinista y CLI empaquetable sin dependencias). La metodología evoluciona bajo
+SemVer (`ADR-0003`) y los cambios se tramitan como cambios R-SDD.
 
 > **Empieza en 5 minutos**: solo necesitas 4 archivos Markdown en `/spec`
 > (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md` y una spec viva). Todo lo demás
@@ -248,6 +248,8 @@ una **capa de método y gobierno** que hace que todos esos elementos encajen.
 | [`docs/11-faq.md`](docs/11-faq.md) | Preguntas frecuentes |
 | [`docs/12-evidencia-ejecutable.md`](docs/12-evidencia-ejecutable.md) | Expediente de evidencia, matriz, hallazgos y riesgo observado |
 | [`docs/13-capas-y-extensiones.md`](docs/13-capas-y-extensiones.md) | Matriz de capacidades, packs opcionales y conformidad |
+| [`docs/14-adopcion-brownfield.md`](docs/14-adopcion-brownfield.md) | Adopción incremental en proyectos existentes (brownfield) |
+| [`docs/15-migracion-v1.md`](docs/15-migracion-v1.md) | Guía de migración desde `0.x` a `v1.0.0` |
 
 Plantillas, documentación en inglés y packs opcionales:
 [`templates/README.md`](templates/README.md), [`docs/en/README.md`](docs/en/README.md),
@@ -268,12 +270,14 @@ Plantillas, documentación en inglés y packs opcionales:
   biblioteca estándar y GitHub Composite Action (`packs/toolkit/action/`).
 - `v0.5.0` — Studio local opcional (`packs/studio/`), traducción al inglés
   (`README.en.md`, `docs/en/`) y guía/ejemplo multi-repo en `contracts/`.
-- `v0.6.0` — Motor determinista: validación estricta de deltas y ciclos de
+- `v0.6.x` — Motor determinista: validación estricta de deltas y ciclos de
   tareas, fusión automática de Paso 9 (`change archive`), compilador
   Markdown→JSON (`change export`, `contracts/change-manifest.v1.md`),
   `evidence build` y verificador `conformance`.
-- Próximo (ver [`spec/ROADMAP.md`](spec/ROADMAP.md)): validación en proyectos
-  reales (Fase 2, **features congeladas hasta completarla**) y estabilización `v1.0.0`.
+- `v1.0.0` — Estabilización: cierre de Fase 2 en proyecto real, contratos
+  congelados (`runtime-conformance.md 1.0.0` y suite `contracts/conformance/`),
+  empaquetado CLI sin dependencias (`pyproject.toml`, `rsdd --version`) y guías
+  de adopción brownfield y migración.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

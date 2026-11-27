@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-11-27 por rsdd change archive
-Última sincronización de specs: 2026-11-27 (009-cierre-atomico-y-bugs-motor)
+Última actualización: 2026-11-28 por rsdd change archive
+Última sincronización de specs: 2026-11-28 (010-estabilizacion-v100)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (congelación de nuevas features tras `v0.6.3`)
+Fase actual (ROADMAP): v1.0.0 — Estable (Fases 1 a 5 completadas)
 
 ## 1. Cambios activos
 
@@ -15,11 +15,12 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`,
 `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`,
 `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`,
-`007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay` y
-`009-cierre-atomico-y-bugs-motor` están archivados.
+`007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`,
+`009-cierre-atomico-y-bugs-motor` y `010-estabilizacion-v100` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-11-28: archivado cambio `010-estabilizacion-v100` vía `rsdd change archive`.
 - 2026-11-26: fundación (`v0.1.0`), evidencia ejecutable (`v0.2.0`), licencia
   MIT (`v0.2.1`) y capas opcionales + contratos (`v0.3.0`).
 - 2026-11-27: `v0.4.0` (CLI + Action), `v0.5.0` (Studio + inglés + multi-repo),
@@ -29,9 +30,8 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 
 ## 3. Siguiente acción prevista
 
-- **Fase 2 (`spec/ROADMAP.md`)**: validar R-SDD `v0.6.3` en Speklay y
-  cerrar al menos 3 cambios reales con `evidence.md` y `conformance` antes de
-  preparar `v1.0.0`.
+- Rama `1.x` estable (`v1.0.0`): mantener compatibilidad hacia atrás con
+  artefactos `0.6.x` y atender mejoras incrementales mediante cambios R-SDD.
 
 ## 4. Bloqueos abiertos (BLOCKED)
 
@@ -43,8 +43,6 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 
 ## 6. Deuda o avisos recientes (DONE_WITH_CONCERNS / hotfixes pendientes)
 
-- **Congelación de features**: no se añaden nuevas funcionalidades a R-SDD hasta
-  completar la Fase 2 en proyecto real.
 - El validador cubre estructura, consistencia de deltas, grafo acíclico de
   tareas, matriz de aceptación y enlaces relativos; no valida calidad semántica
   de la revisión.

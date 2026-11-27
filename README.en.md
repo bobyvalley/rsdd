@@ -15,8 +15,8 @@ a data migration or public contract does.
 The specification is the primary artifact. Code is derived from it and verified
 against it. State lives in versioned files inside the repository, not in chat.
 
-Status: `v0.6.3` — Deterministic delta engine, executable JSON manifest, and
-Runtime conformance.
+Status: `v1.0.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
+engine, and zero-dependency packaged CLI).
 
 > **Start in 5 minutes**: you only need 4 Markdown files in `/spec`
 > (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md`, and one living spec). Everything

@@ -22,10 +22,12 @@ síndrome de la página en blanco por entrevistas fluidas paso a paso:
 ## 2. CLI ligera (`cli/rsdd.py`)
 
 Implementada en biblioteca estándar de Python 3 (cero dependencias externas).
-Delega la validación en `scripts/rsdd_check.py`.
+Delega la validación en `scripts/rsdd_check.py`. Puede ejecutarse directamente o
+instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --version`).
 
 | Comando | Propósito |
 |---|---|
+| `rsdd --version` | Muestra la versión vigente de R-SDD |
 | `python packs/toolkit/cli/rsdd.py init [--target .] [--profile standard] [--pack delivery]` | Inicializa `/spec`, `AGENTS.md` y opcionalmente `packs/delivery/` |
 | `python packs/toolkit/cli/rsdd.py check [--strict] [--check-links]` | Ejecuta el validador determinista `rsdd_check.py` |
 | `python packs/toolkit/cli/rsdd.py classify --a 1 --b 2 --c 0 --d 0 --e 0` | Calcula suma, nivel, override `B=2`/`E=2` y tabla Markdown (soporta `--interactive`) |
@@ -33,7 +35,7 @@ Delega la validación en `scripts/rsdd_check.py`.
 | `python packs/toolkit/cli/rsdd.py change close-check <NNN-slug>` | Comprueba si propuesta, tareas y `evidence.md` están listos para Paso 9 |
 | `python packs/toolkit/cli/rsdd.py change export <NNN-slug>` | Compila `/spec` + cambio a JSON conforme a [`contracts/change-manifest.v1.md`](../../contracts/change-manifest.v1.md) |
 | `python packs/toolkit/cli/rsdd.py change archive <NNN-slug> [--dry-run]` | Fusiona deltas en specs vivas, archiva el cambio y actualiza `STATE.md` |
-| `python packs/toolkit/cli/rsdd.py evidence build <NNN-slug> --results r.json` | Genera `evidence.md` desde resultados reales y detecta reescalado obligatorio |
+| `python packs/toolkit/cli/rsdd.py evidence build <NNN-slug> --results r.json [--json] [--json-out ev.json]` | Genera `evidence.md` (con `sha256` del diff) desde resultados reales, actualiza `tasks.md` opcionalmente y emite Esquema C |
 | `python packs/toolkit/cli/rsdd.py conformance --change <NNN-slug>` | Certifica conformidad `Runtime-Compliant` del cambio |
 | `python packs/toolkit/cli/rsdd.py status` | Muestra un resumen rápido de `STATE.md`, specs vivas y cambios activos |
 

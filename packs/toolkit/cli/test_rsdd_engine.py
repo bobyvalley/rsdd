@@ -446,6 +446,73 @@ class RsddEngineTests(unittest.TestCase):
                 rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
             self.assertEqual(rc, 0)
 
+    def test_build_evidence_computes_real_sha256_diff_hash_in_git_repo(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            subprocess.run(["git", "-C", str(root), "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True, capture_output=True)
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "app.py"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base_sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], text=True).strip()
+
+            (root / "app.py").write_text("x = 2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "app.py"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "head"], check=True, capture_output=True)
+            head_sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], text=True).strip()
+
+            ev_path, _, summary = rsdd_engine.build_evidence_with_summary(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": base_sha,
+                    "head": head_sha,
+                    "matrix": [{"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"}],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            diff_hash = str(summary["diff_hash"])
+            self.assertRegex(diff_hash, rf"^sha256:[0-9a-f]{{64}} \(`git diff {base_sha}\.\.{head_sha}`\)$")
+            self.assertIn(diff_hash, ev_path.read_text(encoding="utf-8"))
+
+    def test_archive_change_appends_event_to_state_last_action(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-28\n"
+                "Última sincronización de specs: 2026-11-28 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| 001-auth-hardening | N2 | auth | agente | IN_PROGRESS | Cerrar |\n\n"
+                "## 2. Última acción relevante\n\n"
+                "- 2026-11-27: inicialización.\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("archivado cambio `001-auth-hardening` vía `rsdd change archive`", state_text)
+            self.assertIn("- 2026-11-27: inicialización.", state_text)
+
     def test_export_filters_placeholder_constitution_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             spec_dir = _setup_change_repo(Path(tmp))
@@ -562,6 +629,73 @@ class RsddEngineTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
             self.assertEqual(rc, 0)
+
+    def test_build_evidence_computes_real_sha256_diff_hash_in_git_repo(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            subprocess.run(["git", "-C", str(root), "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True, capture_output=True)
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "app.py"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base_sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], text=True).strip()
+
+            (root / "app.py").write_text("x = 2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "app.py"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "head"], check=True, capture_output=True)
+            head_sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], text=True).strip()
+
+            ev_path, _, summary = rsdd_engine.build_evidence_with_summary(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": base_sha,
+                    "head": head_sha,
+                    "matrix": [{"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"}],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            diff_hash = str(summary["diff_hash"])
+            self.assertRegex(diff_hash, rf"^sha256:[0-9a-f]{{64}} \(`git diff {base_sha}\.\.{head_sha}`\)$")
+            self.assertIn(diff_hash, ev_path.read_text(encoding="utf-8"))
+
+    def test_archive_change_appends_event_to_state_last_action(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-28\n"
+                "Última sincronización de specs: 2026-11-28 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| 001-auth-hardening | N2 | auth | agente | IN_PROGRESS | Cerrar |\n\n"
+                "## 2. Última acción relevante\n\n"
+                "- 2026-11-27: inicialización.\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("archivado cambio `001-auth-hardening` vía `rsdd change archive`", state_text)
+            self.assertIn("- 2026-11-27: inicialización.", state_text)
 
 
 if __name__ == "__main__":

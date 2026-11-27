@@ -376,10 +376,16 @@ def check_changes(spec_dir: Path, report: Report) -> None:
         check_evidence(change, report)
 
         log = change / "log.md"
-        if log.is_file() and "Estado final del cambio: MERGED" in read(log):
-            report.warn(
-                f"{change.name}: MERGED en spec/changes/; deberia estar en spec/archive/"
-            )
+        if log.is_file():
+            log_text = read(log)
+            if "Estado final del cambio: MERGED" in log_text:
+                report.warn(
+                    f"{change.name}: MERGED en spec/changes/; deberia estar en spec/archive/"
+                )
+                if any(ph in log_text for ph in ("[Tarea TXX]", "[Fecha]", "[Enlace a")):
+                    report.warn(
+                        f"{change.name}/log.md: contiene placeholders de plantilla sin completar"
+                    )
 
 
 def check_archive(spec_dir: Path, report: Report) -> None:
@@ -391,8 +397,17 @@ def check_archive(spec_dir: Path, report: Report) -> None:
     for change in sorted(p for p in archive.iterdir() if p.is_dir()):
         if change.name.startswith("_") or change.name.startswith("."):
             continue
-        if not (change / "log.md").is_file():
+        log_file = change / "log.md"
+        if not log_file.is_file():
             report.warn(f"archive/{change.name}: falta log.md")
+        else:
+            log_text = read(log_file)
+            if "Estado final del cambio: MERGED" in log_text and any(
+                ph in log_text for ph in ("[Tarea TXX]", "[Fecha]", "[Enlace a")
+            ):
+                report.warn(
+                    f"archive/{change.name}/log.md: contiene placeholders de plantilla sin completar"
+                )
         evidence = change / "evidence.md"
         if evidence.is_file():
             validate_evidence_file(
