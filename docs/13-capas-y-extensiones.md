@@ -9,10 +9,12 @@ flowchart TD
   CORE["R-SDD Core (Obligatorio)<br/>Specs vivas, niveles A–E, 9 pasos, deltas, evidence.md"]
   DEL["Pack Delivery (Opcional)<br/>Brief, PRD por outcomes, arquitectura, épicas"]
   TOOL["Pack Toolkit (Opcional)<br/>Flujos conversacionales, CLI ligera y GitHub Action"]
+  STU["Pack Studio (Opcional)<br/>UI local-first sobre /spec (cero dependencias)"]
   RUN["Runtime externo (Opcional)<br/>Motor de agentes conforme por contrato"]
 
   DEL -->|"depende de"| CORE
   TOOL -->|"depende de"| CORE
+  STU -->|"depende de"| CORE
   RUN -->|"conforme a contratos de"| CORE
 ```
 
@@ -24,6 +26,7 @@ flowchart TD
 | **`Core + Delivery`** | Productos Nivel 3 con varias fases y equipos de producto/arquitectura | Ninguna (Markdown puro) |
 | **`Core + Toolkit`** | Equipos humano-IA que quieren entrevistas conversacionales fluidas para redactar specs | Agente/IDE de IA (opcional) |
 | **`Core + Delivery + Toolkit`** | Productos grandes con entrevistas guiadas desde el brief hasta el cierre | Agente/IDE de IA (opcional) |
+| **`Core + Studio`** | Equipos o perfiles no técnicos que prefieren UI visual local sobre `/spec` | Python 3 estándar (opcional) |
 | **`Core + Runtime externo`** | Ejecución automatizada por un motor externo conforme | Motor externo `Runtime-Compliant` |
 
 ## 2. Reglas de aislamiento y degradación limpia
@@ -45,11 +48,11 @@ flowchart TD
   invariantes y salidas definidas en
   [`contracts/runtime-conformance.md`](../contracts/runtime-conformance.md).
 
-## 4. Visión futura (fuera de `v0.4.0`)
+## 4. Visión futura (fuera de `v0.5.0`)
 
-- `v0.5.0`: `packs/studio/` (UI local opcional *local-first* sobre `/spec`),
-  traducción al inglés (`docs/en/`) y guía multi-repositorio.
-- `v1.0.0`: estabilización de `Core` y suite `Runtime Conformance`.
+- `v1.0.0`: estabilización de `Core` y suite `Runtime Conformance` tras validar
+  en proyectos reales (Fase 2).
 
-Referencias: [`packs/delivery/README.md`](../packs/delivery/README.md) y
-[`packs/toolkit/README.md`](../packs/toolkit/README.md).
+Referencias: [`packs/delivery/README.md`](../packs/delivery/README.md),
+[`packs/toolkit/README.md`](../packs/toolkit/README.md) y
+[`packs/studio/README.md`](../packs/studio/README.md).

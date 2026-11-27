@@ -1,0 +1,44 @@
+# 03 — Verification, Executable Evidence, and Agent Protocol
+
+## 1. Three-Layer Verification
+
+Verification runs sequentially; if a layer fails, stop and fix before advancing:
+
+1. **Layer 1 — Deterministic gates (no AI)**: compilation, strict typing,
+   unit/integration tests, linters, architecture boundary checks, and secret
+   scanning (`python scripts/rsdd_check.py --spec-dir spec --strict --check-links`).
+2. **Layer 2 — Scenario & NFR traceability**: every Given/When/Then scenario
+   and critical NFR maps to at least one automated test or documented manual
+   check.
+3. **Layer 3 — Independent review**: performed by a human or a clean-context
+   reviewer agent (never the implementer) against the living spec, deltas, and
+   constitution.
+
+## 2. Executable Evidence (`evidence.md`)
+
+Mandatory for Level 2+ before review and closure, `evidence.md` contains 8
+sections:
+
+1. Change identity
+2. Frozen candidate (base, head commit/diff hash — invalidated if modified)
+3. Deterministic gates (commands & real results)
+4. Acceptance matrix (`Criterion | Verification | Evidence`)
+5. Independent review & traceable findings (`fixed`, `accepted` with human sign-off, `rejected`)
+6. Agent decisions & assumptions
+7. Observed risk (post-diff A–E vs. declared; level never decreases)
+8. Unification (merged deltas, archive path, `STATE.md` sync)
+
+## 3. Agent Governance Protocol
+
+- **Mandatory task statuses**: `DONE`, `DONE_WITH_CONCERNS` (logged in `log.md`),
+  `NEEDS_CONTEXT` (missing product decision), `BLOCKED` (contradiction,
+  external failure, or 2–3 consecutive verification failures).
+- **Can decide alone**: internal implementation details, private naming, extra
+  unit tests.
+- **Must ask**: unspecified product behavior, contradictions, public contracts,
+  data schemas, new dependencies, irreversible actions.
+- **Strictly forbidden**: editing `/spec/specs/` or acceptance tests to make a
+  check pass, pushing to protected branches without approval, self-approving
+  PRs, or introducing real secrets/PII.
+- **Role separation**: in multi-agent setups, the implementer never edits specs
+  or acceptance tests, and the reviewer operates in a clean read-only context.

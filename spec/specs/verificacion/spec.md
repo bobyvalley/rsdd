@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-27 (cambio 004-toolkit-cli-y-github-action)
+Última sincronización: 2026-11-27 (cambio 005-studio-ingles-y-multirepo)
 
 ## 1. Propósito y fronteras
 
@@ -203,6 +203,11 @@ previa al cierre (`close-check`) y su ejecución en CI.
   - When ejecuta la acción de CI de Toolkit
   - Then delega en `rsdd_check.py` sin alterar las reglas de `Core`
 
+- Escenario: CI aislado para packs opcionales
+  - Given un pack opcional con su propio workflow de CI (por ejemplo `Studio`)
+  - When se modifican archivos del pack
+  - Then su workflow valida sus pruebas sin acoplar ni ralentizar el workflow de `Core`
+
 ## 3. Invariantes
 
 - [INV-01] Ninguna capa se salta si la anterior no está en verde.
@@ -244,3 +249,4 @@ previa al cierre (`close-check`) y su ejecución en CI.
 | 002-pulido-v021-y-licencia | 2026-11-26 | Matriz con una o más filas por criterio o escenario |
 | 003-capas-contratos-y-flujos | 2026-11-26 | Conformidad por capa y comprobación de enlaces |
 | 004-toolkit-cli-y-github-action | 2026-11-27 | Comprobación previa al cierre (`close-check`) y Action CI |
+| 005-studio-ingles-y-multirepo | 2026-11-27 | CI aislado para packs opcionales |

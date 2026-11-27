@@ -10,6 +10,20 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.5.0] — 2026-11-27
+
+### Añadido
+
+- Pack opcional `packs/studio/`: UI local *local-first* sobre `/spec` en Python 3
+  estándar + HTML/CSS/JS vanilla (cero dependencias externas, bind en
+  `127.0.0.1`, solo lectura en `spec/archive/`), suite `test_studio.py` y CI
+  aislado en `.github/workflows/studio.yml`.
+- Traducción al inglés en `README.en.md` y `docs/en/` (4 guías consolidadas,
+  cerrando `P02` y manteniendo español canónico según `ADR-0002`).
+- Guía multi-repositorio `contracts/multi-repo-guide.md` y contrato de evento de
+  ejemplo `contracts/examples/account-lockout.v1.md`.
+- `ADR-0008` y actualización de `ART-R06` y `VER-R10`.
+
 ## [0.4.0] — 2026-11-27
 
 ### Añadido

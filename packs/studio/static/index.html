@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>R-SDD Studio</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>R-SDD Studio</strong>
+      <span id="spec-path" class="muted">Cargando...</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="panel">Panel</button>
+      <button class="tab" data-tab="wizard">Asistente de cambio</button>
+      <button class="tab" data-tab="explorer">Explorador y Editor</button>
+      <button class="tab" data-tab="close">Cierre (close-check)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section id="tab-panel" class="tab-panel active">
+      <div class="row-between">
+        <h2>Estado del repositorio</h2>
+        <button id="btn-refresh" class="btn primary">Ejecutar validación</button>
+      </div>
+      <div class="cards">
+        <div class="card"><div class="label">Specs vivas</div><div id="stat-specs" class="value">0</div></div>
+        <div class="card"><div class="label">Cambios activos</div><div id="stat-changes" class="value">0</div></div>
+        <div class="card"><div class="label">Archivados</div><div id="stat-archive" class="value">0</div></div>
+        <div class="card"><div class="label">Errores</div><div id="stat-errors" class="value">0</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <h3>STATE.md</h3>
+          <div id="state-summary" class="muted"></div>
+          <h4>Cambios activos</h4>
+          <ul id="active-changes-list" class="list"></ul>
+        </div>
+        <div class="box">
+          <h3>Resultado del validador</h3>
+          <div id="validation-output"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-wizard" class="tab-panel">
+      <h2>Asistente conversacional de cambio</h2>
+      <p class="muted">Clasifica el riesgo A–E, define escenarios Given/When/Then y genera la carpeta en <code>spec/changes/</code>.</p>
+      <div class="grid-2">
+        <div class="box">
+          <h3>1. Contexto y dominios</h3>
+          <label>Slug (kebab-case)
+            <input id="w-slug" type="text" placeholder="ej. bloqueo-por-intentos">
+          </label>
+          <label>Título corto
+            <input id="w-title" type="text" placeholder="ej. Bloqueo de cuenta tras 5 intentos">
+          </label>
+          <label>Dominios afectados (separados por coma)
+            <input id="w-domains" type="text" placeholder="ej. auth, notificaciones">
+          </label>
+          <label>Por qué (problema u oportunidad)
+            <textarea id="w-why" rows="3" placeholder="Contexto breve y valor esperado..."></textarea>
+          </label>
+          <label>Qué cambia (una línea por punto)
+            <textarea id="w-what" rows="3" placeholder="- Cambio concreto 1"></textarea>
+          </label>
+          <label>Fuera de alcance
+            <input id="w-oos" type="text" placeholder="Qué queda explícitamente fuera">
+          </label>
+        </div>
+
+        <div class="box">
+          <h3>2. Semáforo de riesgo (Ejes A–E)</h3>
+          <div class="axes">
+            <label>A. Alcance
+              <select id="ax-a"><option value="0">0 — Un archivo</option><option value="1" selected>1 — Un dominio</option><option value="2">2 — Varios dominios</option></select>
+            </label>
+            <label>B. Reversibilidad
+              <select id="ax-b"><option value="0">0 — Trivial</option><option value="1" selected>1 — Con esfuerzo</option><option value="2">2 — Irreversible (datos/contrato/dinero)</option></select>
+            </label>
+            <label>C. Incertidumbre
+              <select id="ax-c"><option value="0" selected>0 — Se sabe qué hacer</option><option value="1">1 — Dudas de cómo</option><option value="2">2 — Dudas de qué o para quién</option></select>
+            </label>
+            <label>D. Personas
+              <select id="ax-d"><option value="0" selected>0 — Una persona/agente</option><option value="1">1 — Un equipo</option><option value="2">2 — Varios equipos/externos</option></select>
+            </label>
+            <label>E. Exposición
+              <select id="ax-e"><option value="0">0 — Interno</option><option value="1" selected>1 — Usuarios finales</option><option value="2">2 — Seguridad/PII/pagos/normativa</option></select>
+            </label>
+          </div>
+          <div id="classify-banner" class="banner">Calculando...</div>
+
+          <h3>3. Escenario principal (Given/When/Then)</h3>
+          <label>ID Requisito <input id="sc-req" type="text" value="DOM-R01"></label>
+          <label>Nombre escenario <input id="sc-name" type="text" placeholder="caso principal"></label>
+          <label>Given <input id="sc-given" type="text" placeholder="estado inicial verificable"></label>
+          <label>When <input id="sc-when" type="text" placeholder="acción o evento"></label>
+          <label>Then <input id="sc-then" type="text" placeholder="resultado verificable"></label>
+          <label>Preguntas abiertas (una por línea; dejar vacío si ninguna)
+            <textarea id="w-questions" rows="2" placeholder="Si hay dudas de producto, escríbelas aquí"></textarea>
+          </label>
+          <div class="actions">
+            <button id="btn-create-change" class="btn primary">Crear cambio en /spec/changes/</button>
+            <button id="btn-copy-prompt" class="btn">Copiar prompt para agente IA</button>
+          </div>
+          <div id="wizard-result" class="muted"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-explorer" class="tab-panel">
+      <div class="explorer-layout">
+        <aside class="sidebar box">
+          <h3>Archivos en /spec</h3>
+          <div id="file-tree"></div>
+        </aside>
+        <div class="editor-pane box">
+          <div class="row-between">
+            <div>
+              <strong id="current-file-path">Selecciona un archivo</strong>
+              <span id="readonly-badge" class="badge hidden">Solo lectura (archive)</span>
+            </div>
+            <button id="btn-save-file" class="btn primary" disabled>Guardar</button>
+          </div>
+          <textarea id="file-editor" rows="22" placeholder="Contenido Markdown..."></textarea>
+          <div id="save-status" class="muted"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-close" class="tab-panel">
+      <h2>Verificación previa al cierre (Paso 9)</h2>
+      <div class="box">
+        <div class="row-gap">
+          <select id="close-change-select"></select>
+          <button id="btn-close-check" class="btn primary">Comprobar cierre (close-check)</button>
+        </div>
+        <div id="close-check-output" class="mt"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

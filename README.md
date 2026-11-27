@@ -1,5 +1,7 @@
 # R-SDD — Risk-Scaled Spec-Driven Development
 
+> Idioma: **Español (canónico)** | [English](README.en.md)
+>
 > **Desarrollo Guiado por Especificaciones Escalado al Riesgo**
 >
 > *La ceremonia crece con el riesgo, no con la costumbre.*
@@ -21,7 +23,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.4.0` — Toolkit ejecutable (CLI ligera y GitHub Action). La
+Estado: `v0.5.0` — Studio local opcional, inglés y guía multi-repo. La
 metodología está en evolución; las decisiones se registran como ADRs y los
 cambios de método se tramitan como cambios R-SDD.
 
@@ -94,16 +96,18 @@ Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md) y
 
 ```text
 /
-├── README.md               Este archivo
+├── README.md               Este archivo (canónico)
+├── README.en.md            Resumen y acceso en inglés
 ├── AGENTS.md               Protocolo para agentes que trabajan en este repo
 ├── CONTRIBUTING.md          Cómo proponer cambios a la metodología
 ├── CHANGELOG.md            Historial de versiones de R-SDD
 ├── VERSION                 Versión vigente de la metodología
-├── docs/                   Manual explicativo (informativo)
+├── docs/                   Manual explicativo (incl. docs/en/ en inglés)
 ├── templates/              Kit de plantillas listas para copiar
 ├── packs/                  Packs opcionales sobre Core (sin acoplarlo)
 │   ├── delivery/           Brief, PRD, arquitectura y troceado Nivel 3 (Markdown)
-│   └── toolkit/            Flujos conversacionales, CLI ligera y GitHub Action
+│   ├── toolkit/            Flujos conversacionales, CLI ligera y GitHub Action
+│   └── studio/             UI local opcional (local-first, cero dependencias)
 ├── examples/minimal/       Ejemplo completo de proyecto con R-SDD
 ├── scripts/                Inicializador y validador de estructura
 ├── spec/                   Especificación normativa de R-SDD (dogfooding)
@@ -241,9 +245,11 @@ una **capa de método y gobierno** que hace que todos esos elementos encajen.
 | [`docs/12-evidencia-ejecutable.md`](docs/12-evidencia-ejecutable.md) | Expediente de evidencia, matriz, hallazgos y riesgo observado |
 | [`docs/13-capas-y-extensiones.md`](docs/13-capas-y-extensiones.md) | Matriz de capacidades, packs opcionales y conformidad |
 
-Plantillas y packs opcionales: [`templates/README.md`](templates/README.md),
-[`packs/delivery/README.md`](packs/delivery/README.md) y
-[`packs/toolkit/README.md`](packs/toolkit/README.md).
+Plantillas, documentación en inglés y packs opcionales:
+[`templates/README.md`](templates/README.md), [`docs/en/README.md`](docs/en/README.md),
+[`packs/delivery/README.md`](packs/delivery/README.md),
+[`packs/toolkit/README.md`](packs/toolkit/README.md) y
+[`packs/studio/README.md`](packs/studio/README.md).
 
 ---
 
@@ -256,9 +262,10 @@ Plantillas y packs opcionales: [`templates/README.md`](templates/README.md),
   contrato `contracts/runtime-conformance.md` y `--check-links`.
 - `v0.4.0` — Toolkit ejecutable: CLI ligera (`packs/toolkit/cli/rsdd.py`) en
   biblioteca estándar y GitHub Composite Action (`packs/toolkit/action/`).
+- `v0.5.0` — Studio local opcional (`packs/studio/`), traducción al inglés
+  (`README.en.md`, `docs/en/`) y guía/ejemplo multi-repo en `contracts/`.
 - Próximo (ver [`spec/ROADMAP.md`](spec/ROADMAP.md)): validación en proyectos
-  reales (Fase 2), `packs/studio/` + traducción al inglés (`v0.5.0`) y
-  estabilización `v1.0.0`.
+  reales (Fase 2) y estabilización `v1.0.0`.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

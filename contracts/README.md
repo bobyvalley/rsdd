@@ -8,6 +8,8 @@ herramientas externas consumen.
 | Contrato | Versión | Propósito |
 |---|---|---|
 | [`runtime-conformance.md`](runtime-conformance.md) | `0.3` | Entradas, invariantes y salidas para motores externos (`Runtime-Compliant`) |
+| [`multi-repo-guide.md`](multi-repo-guide.md) | `0.5` | Topología, constitución en dos capas y convivencia *expand-and-contract* |
+| [`examples/account-lockout.v1.md`](examples/account-lockout.v1.md) | `1.0.0` | Ejemplo de contrato de evento público (`AccountLocked.v1`) |
 
 ## Reglas
 

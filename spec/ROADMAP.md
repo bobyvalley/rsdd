@@ -34,8 +34,11 @@
 - Objetivo verificable: UI local opcional *local-first* en `packs/studio/`
   leyendo y escribiendo `/spec`, traducción al inglés (`docs/en/`, `P02`) y
   ejemplo multi-repositorio en `/contracts`.
-- Estado: PENDING
-- Dependencias: Fase 3 completada.
+- Estado: DONE
+- Dependencias: Fase 3 completada (Fase 2 de validación real sigue pendiente y
+  puede apoyarse en `v0.5.0`).
+- Cambios incluidos:
+  - [x] `005-studio-ingles-y-multirepo` (Nivel 2)
 
 ## Fase 5: `v1.0.0` — Estabilización Core y Runtime Conformance
 

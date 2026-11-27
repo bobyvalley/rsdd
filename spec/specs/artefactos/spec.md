@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Artefactos
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-26 (cambio 002-pulido-v021-y-licencia)
+Última sincronización: 2026-11-27 (cambio 005-studio-ingles-y-multirepo)
 
 ## 1. Propósito y fronteras
 
@@ -116,6 +116,11 @@ mueven a `spec/archive/`. Nunca se dejan cambios zombis en `changes/`.
   - Given un cambio cancelado
   - When se archiva
   - Then `log.md` registra el motivo y el estado es `ABANDONED`
+
+- Escenario: intento de edición en archivo desde herramienta o UI
+  - Given una herramienta local o interfaz visual operando sobre `/spec`
+  - When intenta escribir o sobrescribir un archivo dentro de `spec/archive/`
+  - Then la operación se rechaza y `spec/archive/` permanece en solo lectura
 
 ### [ART-R07] ADRs inmutables
 
@@ -239,3 +244,4 @@ cerrar, el expediente de evidencia referencia la spec sincronizada.
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del modelo de artefactos |
 | 001-evidencia-ejecutable | 2026-11-26 | Evidencia obligatoria y frescura de specs |
 | 002-pulido-v021-y-licencia | 2026-11-26 | Ciclo DRAFT/APPROVED de evidencia y formato de sincronización |
+| 005-studio-ingles-y-multirepo | 2026-11-27 | Solo lectura de `spec/archive/` en herramientas y UI |
