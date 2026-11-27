@@ -31,6 +31,10 @@ Delega la validación en `scripts/rsdd_check.py`.
 | `python packs/toolkit/cli/rsdd.py classify --a 1 --b 2 --c 0 --d 0 --e 0` | Calcula suma, nivel, override `B=2`/`E=2` y tabla Markdown (soporta `--interactive`) |
 | `python packs/toolkit/cli/rsdd.py change new <slug> [--level 2] [--domains auth,pagos]` | Crea `spec/changes/NNN-slug/` autonumerado con plantillas del nivel |
 | `python packs/toolkit/cli/rsdd.py change close-check <NNN-slug>` | Comprueba si propuesta, tareas y `evidence.md` están listos para Paso 9 |
+| `python packs/toolkit/cli/rsdd.py change export <NNN-slug>` | Compila `/spec` + cambio a JSON conforme a [`contracts/change-manifest.v1.md`](../../contracts/change-manifest.v1.md) |
+| `python packs/toolkit/cli/rsdd.py change archive <NNN-slug> [--dry-run]` | Fusiona deltas en specs vivas, archiva el cambio y actualiza `STATE.md` |
+| `python packs/toolkit/cli/rsdd.py evidence build <NNN-slug> --results r.json` | Genera `evidence.md` desde resultados reales y detecta reescalado obligatorio |
+| `python packs/toolkit/cli/rsdd.py conformance --change <NNN-slug>` | Certifica conformidad `Runtime-Compliant` del cambio |
 | `python packs/toolkit/cli/rsdd.py status` | Muestra un resumen rápido de `STATE.md`, specs vivas y cambios activos |
 
 Tests unitarios del CLI:

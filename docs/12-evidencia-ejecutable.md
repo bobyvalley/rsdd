@@ -118,3 +118,8 @@ comprueba la estructura; la revisión comprueba que el contenido coincide.
 
 **Si no puedes señalar la prueba, no está verificado; si no puedes congelar el
 candidato, no está revisado.**
+
+> Automatización opcional (`v0.6.0`): `packs/toolkit/cli/rsdd.py` permite
+> generar `evidence.md` desde resultados JSON reales (`evidence build`),
+> fusionar/archivar el Paso 9 (`change archive`) y certificar conformidad
+> (`conformance`).

@@ -13,6 +13,7 @@ Subcomandos:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -452,6 +453,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_cc.add_argument("change_id", help="ID de la carpeta en spec/changes/")
     p_cc.add_argument("--spec-dir", default="spec")
 
+    p_exp = sub_change.add_parser("export", help="Compila cambio a manifiesto JSON (change-manifest.v1)")
+    p_exp.add_argument("change_id", help="ID del cambio")
+    p_exp.add_argument("--spec-dir", default="spec")
+    p_exp.add_argument("--out", default="", help="Ruta opcional de salida JSON")
+
+    p_arch = sub_change.add_parser("archive", help="Fusiona deltas, archiva cambio y actualiza STATE.md")
+    p_arch.add_argument("change_id", help="ID del cambio activo")
+    p_arch.add_argument("--spec-dir", default="spec")
+    p_arch.add_argument("--dry-run", action="store_true", help="Previsualiza sin modificar archivos")
+    p_arch.add_argument("--skip-close-check", action="store_true", help="Omite close-check previo")
+
+    p_ev = sub.add_parser("evidence", help="Gestiona expedientes evidence.md")
+    sub_ev = p_ev.add_subparsers(dest="evidence_cmd", required=True)
+    p_ev_build = sub_ev.add_parser("build", help="Genera evidence.md desde resultados JSON")
+    p_ev_build.add_argument("change_id", help="ID del cambio activo")
+    p_ev_build.add_argument("--results", required=True, help="Archivo JSON con resultados de ejecución")
+    p_ev_build.add_argument("--spec-dir", default="spec")
+
+    p_conf = sub.add_parser("conformance", help="Verifica conformidad Runtime-Compliant")
+    p_conf.add_argument("--change", required=True, help="ID del cambio a verificar")
+    p_conf.add_argument("--spec-dir", default="spec")
+    p_conf.add_argument("--root", default=".")
+    p_conf.add_argument("--json", action="store_true", help="Salida en formato JSON")
+
     p_status = sub.add_parser("status", help="Resumen rápido del estado de /spec")
     p_status.add_argument("--spec-dir", default="spec")
 
@@ -511,6 +536,81 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(f"Resultado close-check: {args.change_id} listo para Paso 9 (Unificar).")
             return 0
+
+        if args.change_cmd in ("export", "archive"):
+            import rsdd_engine  # noqa: E402
+
+            if args.change_cmd == "export":
+                try:
+                    manifest = rsdd_engine.export_change_manifest(spec_dir, args.change_id)
+                except (FileNotFoundError, ValueError) as exc:
+                    print(f"ERROR: {exc}", file=sys.stderr)
+                    return 1
+                raw = json.dumps(manifest, ensure_ascii=False, indent=2)
+                if args.out:
+                    Path(args.out).write_text(raw + "\n", encoding="utf-8")
+                    print(f"Manifiesto exportado en: {args.out}")
+                else:
+                    print(raw)
+                return 0
+
+            try:
+                res = rsdd_engine.archive_change(
+                    spec_dir,
+                    args.change_id,
+                    dry_run=args.dry_run,
+                    skip_close_check=args.skip_close_check,
+                )
+            except (FileNotFoundError, FileExistsError, ValueError) as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0
+
+    if args.command == "evidence":
+        import rsdd_engine  # noqa: E402
+
+        spec_dir = Path(args.spec_dir).resolve()
+        if args.evidence_cmd == "build":
+            try:
+                results = json.loads(Path(args.results).read_text(encoding="utf-8"))
+                ev_path, rescaled = rsdd_engine.build_evidence(spec_dir, args.change_id, results)
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            print(f"Evidencia generada: {ev_path}")
+            if rescaled:
+                print("AVISO: riesgo observado supera al declarado; reescalado obligatorio requerido.", file=sys.stderr)
+                return 2
+            return 0
+
+    if args.command == "conformance":
+        import rsdd_engine  # noqa: E402
+
+        spec_dir = Path(args.spec_dir).resolve()
+        root = Path(args.root).resolve()
+        report = rsdd_engine.check_runtime_conformance(spec_dir, root, args.change)
+        compliant = len(report.errors) == 0
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "compliant": compliant,
+                        "change": args.change,
+                        "errors": report.errors,
+                        "warnings": report.warnings,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            for msg in report.errors:
+                print(f"  ERROR  {msg}")
+            for msg in report.warnings:
+                print(f"  WARN   {msg}")
+            print(f"Conformance ({args.change}): {'RUNTIME-COMPLIANT' if compliant else 'NON-COMPLIANT'}")
+        return 0 if compliant else 1
 
     if args.command == "status":
         print(format_status(Path(args.spec_dir).resolve()))

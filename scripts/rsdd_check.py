@@ -14,11 +14,17 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 REQUIRED_BASE = ("CONSTITUTION.md", "PROJECT.md", "STATE.md")
 REQ_HEADING = re.compile(r"^###\s+\[([A-Z][A-Z0-9]*)-R(\d+)\]\s+\S", re.MULTILINE)
 TASK_LINE = re.compile(r"^\s*-\s*\[[ xX]\]\s+T\d+\b", re.MULTILINE)
+TASK_BLOCK = re.compile(
+    r"^\s*-\s*\[[ xX]\]\s+(T\d+)\b(.*?)(?=\n\s*-\s*\[[ xX]\]\s+T\d+\b|\n##\s|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+DELTA_REMOVED_ID = re.compile(r"\[([A-Z][A-Z0-9]*-R\d+)\]")
 LEVEL_ROW = re.compile(r"Total y nivel.*?Nivel\s*([0-3])", re.IGNORECASE | re.DOTALL)
 STATUS = re.compile(r"Estado:\s*([A-Z_]+)")
 SYNC_DATE = re.compile(r"Última sincronización:\s*\d{4}-\d{2}-\d{2}\b")
@@ -57,7 +63,7 @@ def read(path: Path) -> str:
 
 def section(text: str, title: str) -> str | None:
     pattern = re.compile(
-        r"^##[^\n]*" + re.escape(title) + r"[^\n]*\n(.*?)(?=^##|\Z)",
+        r"^##(?!#)[^\n]*" + re.escape(title) + r"[^\n]*\n(.*?)(?=^##(?!#)|\Z)",
         re.MULTILINE | re.DOTALL,
     )
     match = pattern.search(text)
@@ -164,7 +170,69 @@ def check_proposal(change: Path, report: Report) -> None:
             report.error(f"{change.name}: Nivel {level} sin deltas en specs/")
 
 
-def check_tasks(change: Path, report: Report) -> None:
+def parse_delta_ids(text: str) -> dict[str, list[str]]:
+    """Extrae IDs de requisitos en bloques ADDED, MODIFIED y REMOVED."""
+    result: dict[str, list[str]] = {"added": [], "modified": [], "removed": []}
+    for key, bucket in (("ADDED", "added"), ("MODIFIED", "modified")):
+        sec = section(text, key)
+        if sec:
+            result[bucket] = [f"{d}-R{n}" for d, n in REQ_HEADING.findall(sec)]
+    rem = section(text, "REMOVED")
+    if rem:
+        seen: list[str] = []
+        for req_id in DELTA_REMOVED_ID.findall(rem):
+            if req_id not in seen:
+                seen.append(req_id)
+        result["removed"] = seen
+    return result
+
+
+def check_deltas(spec_dir: Path, change: Path, report: Report) -> list[str]:
+    """Valida deltas activos en spec/changes/ contra las specs vivas."""
+    deltas_dir = change / "specs"
+    if not deltas_dir.is_dir():
+        return []
+
+    touched_ids: list[str] = []
+    for delta_file in sorted(deltas_dir.glob("*/spec.md")):
+        dom = delta_file.parent.name
+        parsed = parse_delta_ids(read(delta_file))
+        if not (parsed["added"] or parsed["modified"] or parsed["removed"]):
+            report.warn(
+                f"{change.name}/specs/{dom}/spec.md: no se detectan bloques ADDED/MODIFIED/REMOVED con IDs"
+            )
+            continue
+
+        touched_ids.extend(parsed["added"])
+        touched_ids.extend(parsed["modified"])
+
+        living = spec_dir / "specs" / dom / "spec.md"
+        if not living.is_file():
+            continue
+        living_ids = {f"{d}-R{n}" for d, n in REQ_HEADING.findall(read(living))}
+
+        for req_id in parsed["added"]:
+            if req_id in living_ids:
+                report.error(
+                    f"{change.name}: delta ADDED '{req_id}' ya existe en spec viva '{dom}'"
+                )
+        for req_id in parsed["modified"]:
+            if req_id not in living_ids:
+                report.error(
+                    f"{change.name}: delta MODIFIED '{req_id}' no existe en spec viva '{dom}'"
+                )
+        for req_id in parsed["removed"]:
+            if req_id not in living_ids:
+                report.error(
+                    f"{change.name}: delta REMOVED '{req_id}' no existe en spec viva '{dom}'"
+                )
+
+    return touched_ids
+
+
+def check_tasks(
+    change: Path, report: Report, delta_ids: list[str] | None = None
+) -> None:
     tasks = change / "tasks.md"
     if not tasks.is_file():
         report.error(f"{change.name}: falta tasks.md")
@@ -186,6 +254,55 @@ def check_tasks(change: Path, report: Report) -> None:
         report.error(
             f"{change.name}/tasks.md: {task_count} tareas y solo {verifica} 'Verificación:'"
         )
+
+    # Validar grafo acíclico de dependencias
+    deps_map: dict[str, list[str]] = {}
+    for match in TASK_BLOCK.finditer(text):
+        tid = match.group(1)
+        body = match.group(2)
+        dep_match = re.search(r"Dependencias:\s*(.+)", body)
+        deps = re.findall(r"\bT\d+\b", dep_match.group(1)) if dep_match else []
+        deps_map[tid] = deps
+
+    if deps_map:
+        indegree = {tid: 0 for tid in deps_map}
+        dependents: dict[str, list[str]] = {tid: [] for tid in deps_map}
+        has_missing = False
+        for tid, deps in deps_map.items():
+            for dep in deps:
+                if dep == tid:
+                    report.error(f"{change.name}/tasks.md: {tid} depende de sí misma")
+                    has_missing = True
+                elif dep not in deps_map:
+                    report.error(
+                        f"{change.name}/tasks.md: {tid} depende de tarea inexistente '{dep}'"
+                    )
+                    has_missing = True
+                else:
+                    indegree[tid] += 1
+                    dependents[dep].append(tid)
+
+        if not has_missing:
+            queue = deque(tid for tid, deg in indegree.items() if deg == 0)
+            visited = 0
+            while queue:
+                curr = queue.popleft()
+                visited += 1
+                for nxt in dependents[curr]:
+                    indegree[nxt] -= 1
+                    if indegree[nxt] == 0:
+                        queue.append(nxt)
+            if visited != len(deps_map):
+                report.error(
+                    f"{change.name}/tasks.md: ciclo detectado en Dependencias"
+                )
+
+    if delta_ids:
+        for req_id in delta_ids:
+            if req_id not in text:
+                report.warn(
+                    f"{change.name}/tasks.md: requisito delta '{req_id}' sin tarea asociada en Cubre:"
+                )
 
 
 def validate_evidence_file(
@@ -254,7 +371,8 @@ def check_changes(spec_dir: Path, report: Report) -> None:
         check_proposal(change, report)
         if not (change / "log.md").is_file():
             report.error(f"{change.name}: falta log.md")
-        check_tasks(change, report)
+        delta_ids = check_deltas(spec_dir, change, report)
+        check_tasks(change, report, delta_ids=delta_ids)
         check_evidence(change, report)
 
         log = change / "log.md"

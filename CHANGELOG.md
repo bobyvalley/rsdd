@@ -10,6 +10,28 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.6.0] — 2026-11-27
+
+### Añadido
+
+- Endurecimiento de `scripts/rsdd_check.py`: validación de deltas activos
+  (`ADDED` no duplicado, `MODIFIED`/`REMOVED` existentes en spec viva),
+  detección de ciclos y dependencias inexistentes en `tasks.md`, y aviso de
+  cobertura delta → `Cubre:`.
+- Nuevo motor determinista `packs/toolkit/cli/rsdd_engine.py` y subcomandos en
+  `packs/toolkit/cli/rsdd.py`: `change export`, `change archive [--dry-run]`,
+  `evidence build` (con detección de reescalado obligatorio, exit `2`) y
+  `conformance`.
+- Contrato público `contracts/change-manifest.v1.md` y `ADR-0009`.
+- Nuevo requisito `VER-R11` en `spec/specs/verificacion/spec.md`.
+- 4 tests en `scripts/test_rsdd_check.py` y 6 tests en
+  `packs/toolkit/cli/test_rsdd_engine.py`.
+
+### Notas
+
+- Se establece congelación de nuevas features hasta completar la Fase 2 del
+  `spec/ROADMAP.md` (validación en proyectos reales).
+
 ## [0.5.0] — 2026-11-27
 
 ### Añadido

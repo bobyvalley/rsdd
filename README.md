@@ -23,9 +23,13 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.5.0` — Studio local opcional, inglés y guía multi-repo. La
-metodología está en evolución; las decisiones se registran como ADRs y los
-cambios de método se tramitan como cambios R-SDD.
+Estado: `v0.6.0` — motor determinista de deltas, manifiesto ejecutable y
+conformidad Runtime. La metodología está en evolución; las decisiones se
+registran como ADRs y los cambios de método se tramitan como cambios R-SDD.
+
+> **Empieza en 5 minutos**: solo necesitas 4 archivos Markdown en `/spec`
+> (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md` y una spec viva). Todo lo demás
+> (`Delivery`, `Toolkit`, `Studio` o un `Runtime` externo) es **100% opcional**.
 
 ---
 
@@ -264,8 +268,12 @@ Plantillas, documentación en inglés y packs opcionales:
   biblioteca estándar y GitHub Composite Action (`packs/toolkit/action/`).
 - `v0.5.0` — Studio local opcional (`packs/studio/`), traducción al inglés
   (`README.en.md`, `docs/en/`) y guía/ejemplo multi-repo en `contracts/`.
+- `v0.6.0` — Motor determinista: validación estricta de deltas y ciclos de
+  tareas, fusión automática de Paso 9 (`change archive`), compilador
+  Markdown→JSON (`change export`, `contracts/change-manifest.v1.md`),
+  `evidence build` y verificador `conformance`.
 - Próximo (ver [`spec/ROADMAP.md`](spec/ROADMAP.md)): validación en proyectos
-  reales (Fase 2) y estabilización `v1.0.0`.
+  reales (Fase 2, **features congeladas hasta completarla**) y estabilización `v1.0.0`.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

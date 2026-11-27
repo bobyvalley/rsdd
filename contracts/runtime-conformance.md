@@ -56,13 +56,18 @@ Al ejecutar o cerrar un cambio, el runtime debe dejar en el repositorio:
 
 ## 5. Verificación de conformidad
 
-La conformidad estructural de las salidas se verifica ejecutando:
+La conformidad estructural y de cierre se verifica ejecutando:
 
 ```bash
 python scripts/rsdd_check.py --spec-dir spec --strict
+python packs/toolkit/cli/rsdd.py conformance --spec-dir spec --change <NNN-slug>
 ```
 
-El código de salida debe ser `0`.
+El código de salida de ambos comandos debe ser `0`.
+
+Para consumir los requisitos y tareas en formato JSON determinista y generar
+`evidence.md` desde resultados reales, consulta
+[`change-manifest.v1.md`](change-manifest.v1.md).
 
 ## 6. Fuera del contrato
 

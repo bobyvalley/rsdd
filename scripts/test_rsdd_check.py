@@ -157,9 +157,13 @@ class RsddCheckTests(unittest.TestCase):
             )
             (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
             (change / "specs" / "auth" / "spec.md").write_text(
-                "# DELTA\n", encoding="utf-8"
+                "# DELTA\n\n## ADDED\n### [AUTH-R02] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
             )
-            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "tasks.md").write_text(
+                VALID_TASKS + "\n- [x] T02 Cubrir nuevo\n      Cubre: [AUTH-R02]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
             (change / "log.md").write_text(
                 "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
             )
@@ -182,9 +186,13 @@ class RsddCheckTests(unittest.TestCase):
             )
             (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
             (change / "specs" / "auth" / "spec.md").write_text(
-                "# DELTA\n", encoding="utf-8"
+                "# DELTA\n\n## ADDED\n### [AUTH-R02] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
             )
-            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "tasks.md").write_text(
+                VALID_TASKS + "\n- [x] T02 Cubrir nuevo\n      Cubre: [AUTH-R02]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
             (change / "log.md").write_text(
                 "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
             )
@@ -206,9 +214,13 @@ class RsddCheckTests(unittest.TestCase):
             )
             (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
             (change / "specs" / "auth" / "spec.md").write_text(
-                "# DELTA\n", encoding="utf-8"
+                "# DELTA\n\n## ADDED\n### [AUTH-R02] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
             )
-            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "tasks.md").write_text(
+                VALID_TASKS + "\n- [x] T02 Cubrir nuevo\n      Cubre: [AUTH-R02]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
             (change / "log.md").write_text(
                 "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
             )
@@ -234,9 +246,13 @@ class RsddCheckTests(unittest.TestCase):
             )
             (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
             (change / "specs" / "auth" / "spec.md").write_text(
-                "# DELTA\n", encoding="utf-8"
+                "# DELTA\n\n## ADDED\n### [AUTH-R02] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
             )
-            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "tasks.md").write_text(
+                VALID_TASKS + "\n- [x] T02 Cubrir nuevo\n      Cubre: [AUTH-R02]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
             (change / "log.md").write_text(
                 "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
             )
@@ -289,9 +305,13 @@ class RsddCheckTests(unittest.TestCase):
             )
             (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
             (change / "specs" / "auth" / "spec.md").write_text(
-                "# DELTA\n", encoding="utf-8"
+                "# DELTA\n\n## ADDED\n### [AUTH-R02] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
             )
-            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "tasks.md").write_text(
+                VALID_TASKS + "\n- [x] T02 Cubrir nuevo\n      Cubre: [AUTH-R02]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
             (change / "log.md").write_text(
                 "# LOG\n\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8"
             )
@@ -344,6 +364,100 @@ class RsddCheckTests(unittest.TestCase):
             report = rsdd_check.Report()
             rsdd_check.check_markdown_links(root, report)
             self.assertEqual(report.errors, [])
+
+    def test_delta_added_duplicate_in_living_spec_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+            (change / "evidence.md").write_text(
+                VALID_EVIDENCE.format(matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"),
+                encoding="utf-8",
+            )
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n\n## ADDED\n### [AUTH-R01] Duplicado\n- Escenario: x\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(any("ADDED 'AUTH-R01' ya existe" in e for e in report.errors), report.errors)
+
+    def test_delta_modified_or_removed_missing_in_living_spec_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (change / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+            (change / "evidence.md").write_text(
+                VALID_EVIDENCE.format(matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"),
+                encoding="utf-8",
+            )
+            (change / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n\n## MODIFIED\n### [AUTH-R99] Inexistente\n\n## REMOVED\n- `[AUTH-R98]` Tampoco\n",
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(any("MODIFIED 'AUTH-R99' no existe" in e for e in report.errors), report.errors)
+            self.assertTrue(any("REMOVED 'AUTH-R98' no existe" in e for e in report.errors), report.errors)
+
+    def test_tasks_dependency_cycle_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda"),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text("# DELTA\n", encoding="utf-8")
+            (change / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+            (change / "tasks.md").write_text(
+                "# TASKS\n\n- [ ] T01 Primera\n      Cubre: [AUTH-R01]\n      Verificación: test\n      Dependencias: [T02]\n"
+                "- [ ] T02 Segunda\n      Cubre: [AUTH-R01]\n      Verificación: test\n      Dependencias: [T01]\n",
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(any("ciclo detectado" in e for e in report.errors), report.errors)
+
+    def test_tasks_missing_dependency_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            change = spec_dir / "changes" / "001-demo"
+            (change / "specs" / "auth").mkdir(parents=True)
+            (change / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda"),
+                encoding="utf-8",
+            )
+            (change / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (change / "specs" / "auth" / "spec.md").write_text("# DELTA\n", encoding="utf-8")
+            (change / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+            (change / "tasks.md").write_text(
+                "# TASKS\n\n- [ ] T01 Primera\n      Cubre: [AUTH-R01]\n      Verificación: test\n      Dependencias: [T99]\n",
+                encoding="utf-8",
+            )
+
+            report = run_check(spec_dir, root)
+            self.assertTrue(any("inexistente 'T99'" in e for e in report.errors), report.errors)
 
 
 if __name__ == "__main__":

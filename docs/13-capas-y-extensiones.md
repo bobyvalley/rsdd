@@ -48,10 +48,12 @@ flowchart TD
   invariantes y salidas definidas en
   [`contracts/runtime-conformance.md`](../contracts/runtime-conformance.md).
 
-## 4. Visión futura (fuera de `v0.5.0`)
+## 4. Visión futura (fuera de `v0.6.0`)
 
-- `v1.0.0`: estabilización de `Core` y suite `Runtime Conformance` tras validar
-  en proyectos reales (Fase 2).
+- **Fase 2**: validación en 1–2 proyectos reales (congelación de nuevas
+  features hasta completarla).
+- **`v1.0.0`**: estabilización de `Core` y suite `Runtime Conformance` tras
+  recoger los aprendizajes reales.
 
 Referencias: [`packs/delivery/README.md`](../packs/delivery/README.md),
 [`packs/toolkit/README.md`](../packs/toolkit/README.md) y

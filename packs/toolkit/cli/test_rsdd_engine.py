@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Tests unitarios para packs/toolkit/cli/rsdd_engine.py y sus subcomandos."""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+CLI_DIR = Path(__file__).resolve().parent
+REPO_ROOT = CLI_DIR.parents[1]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+for extra in (CLI_DIR, SCRIPTS_DIR):
+    if str(extra) not in sys.path:
+        sys.path.insert(0, str(extra))
+
+import rsdd  # noqa: E402
+import rsdd_check  # noqa: E402
+import rsdd_engine  # noqa: E402
+
+LIVING_SPEC = """# SPEC VIVA — Dominio: Auth
+
+Owner del dominio: Roberto Lavalle
+Última sincronización: 2026-11-27 (cambio 000-init)
+
+## 1. Propósito y fronteras
+
+- Qué resuelve: autenticación.
+
+## 2. Requisitos funcionales y escenarios
+
+### [AUTH-R01] Login
+
+Descripción: valida credenciales.
+
+- Escenario: éxito
+  - Given usuario válido
+  - When inicia sesión
+  - Then entra al sistema
+
+### [AUTH-R02] Logout
+
+Descripción: cierra sesión.
+
+- Escenario: cierre
+  - Given sesión abierta
+  - When cierra sesión
+  - Then token revocado
+
+## 3. Reglas de negocio e invariantes
+
+- [INV-01] Nunca guardar contraseñas en texto plano.
+
+## 6. Historial de cambios
+
+| Cambio | Fecha | Resumen |
+|---|---|---|
+| 000-init | 2026-11-27 | Alta inicial |
+"""
+
+
+def _setup_change_repo(root: Path, *, level: int = 2) -> Path:
+    with redirect_stdout(io.StringIO()):
+        rsdd.main(["init", "--target", str(root), "--profile", "standard"])
+    spec_dir = root / "spec"
+    (spec_dir / "specs" / "auth").mkdir(parents=True, exist_ok=True)
+    (spec_dir / "specs" / "auth" / "spec.md").write_text(LIVING_SPEC, encoding="utf-8")
+    (spec_dir / "STATE.md").write_text(
+        "# STATE\n\nÚltima actualización: 2026-11-27\nÚltima sincronización de specs: 2026-11-27 (000-init)\n",
+        encoding="utf-8",
+    )
+
+    change_dir = spec_dir / "changes" / "001-auth-hardening"
+    (change_dir / "specs" / "auth").mkdir(parents=True)
+    axes_row = (
+        "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+        "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n"
+        "| **Total y nivel** | **5 → Nivel 2** | Override: Sí |\n"
+        if level == 2
+        else "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+        "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 0 | Uno |\n| E. Exposición | 1 | Usuarios |\n"
+        "| **Total y nivel** | **3 → Nivel 1** | Override: No |\n"
+    )
+    (change_dir / "proposal.md").write_text(
+        f"# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n| Eje | Puntuación | Justificación |\n|---|---|---|\n{axes_row}\n## 7. Preguntas abiertas\nNinguna.\n",
+        encoding="utf-8",
+    )
+    (change_dir / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+    (change_dir / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+    (change_dir / "specs" / "auth" / "spec.md").write_text(
+        "# DELTA\n\n"
+        "## ADDED\n"
+        "### [AUTH-R03] Bloqueo temporal\n\n"
+        "Descripción: bloquea tras 5 intentos.\n\n"
+        "- Escenario: bloqueo\n  - Given 4 fallos\n  - When falla otra vez\n  - Then bloqueado\n\n"
+        "## MODIFIED\n"
+        "### [AUTH-R01] Login estricto\n"
+        "Motivo del cambio: exigir MFA.\n\n"
+        "Descripción: valida credenciales y MFA.\n\n"
+        "- Escenario: éxito\n  - Given usuario con MFA\n  - When inicia sesión\n  - Then entra\n\n"
+        "## REMOVED\n"
+        "- `[AUTH-R02]` Logout: reemplazado por expiración.\n",
+        encoding="utf-8",
+    )
+    (change_dir / "tasks.md").write_text(
+        "# TASKS\n\n"
+        "- [x] T02  Aplicar MFA\n      Cubre: [AUTH-R01]\n      Verificación: unittest\n      Dependencias: [T01]\n      Asignable a: [backend]\n      Estado: DONE\n\n"
+        "- [x] T01  Añadir bloqueo\n      Cubre: [AUTH-R03]\n      Verificación: unittest\n      Dependencias: [Ninguna]\n      Asignable a: [backend]\n      Estado: DONE\n",
+        encoding="utf-8",
+    )
+    return spec_dir
+
+
+class RsddEngineTests(unittest.TestCase):
+    def test_export_change_manifest_topological_order_and_scenarios(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest["schema_version"], "1.0")
+            self.assertEqual(manifest["level"], 2)
+            task_ids = [t["id"] for t in manifest["tasks"]]  # type: ignore[index]
+            self.assertEqual(task_ids, ["T01", "T02"])
+            auth_dom = manifest["domains"]["auth"]  # type: ignore[index]
+            self.assertEqual(auth_dom["added"][0]["id"], "AUTH-R03")
+            self.assertEqual(auth_dom["added"][0]["scenarios"][0]["given"], "4 fallos")
+
+    def test_archive_change_dry_run_does_not_modify_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            res = rsdd_engine.archive_change(spec_dir, "001-auth-hardening", dry_run=True)
+            self.assertTrue(res["dry_run"])
+            self.assertTrue((spec_dir / "changes" / "001-auth-hardening").is_dir())
+            self.assertNotIn("AUTH-R03", (spec_dir / "specs" / "auth" / "spec.md").read_text(encoding="utf-8"))
+
+    def test_archive_change_merges_added_modified_removed_and_updates_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            results_file = root / "results.json"
+            results_file.write_text(
+                json.dumps(
+                    {
+                        "base": "aaa111",
+                        "head": "bbb222",
+                        "gates": [{"name": "Tests", "command": "python -m unittest", "result": "OK"}],
+                        "matrix": [
+                            {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                            {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                        ],
+                        "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with redirect_stdout(io.StringIO()):
+                rc_ev = rsdd.main(["evidence", "build", "001-auth-hardening", "--results", str(results_file), "--spec-dir", str(spec_dir)])
+            self.assertEqual(rc_ev, 0)
+
+            res = rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            self.assertFalse(res["dry_run"])
+            living_text = (spec_dir / "specs" / "auth" / "spec.md").read_text(encoding="utf-8")
+            self.assertIn("### [AUTH-R03]", living_text)
+            self.assertIn("### [AUTH-R01] Login estricto", living_text)
+            self.assertNotIn("### [AUTH-R02]", living_text)
+            self.assertTrue((spec_dir / "archive" / "001-auth-hardening").is_dir())
+            self.assertIn("001-auth-hardening", (spec_dir / "STATE.md").read_text(encoding="utf-8"))
+
+            rep = rsdd_check.Report()
+            rsdd_check.check_base(spec_dir, root, rep)
+            rsdd_check.check_living_specs(spec_dir, rep)
+            rsdd_check.check_changes(spec_dir, rep)
+            rsdd_check.check_archive(spec_dir, rep)
+            self.assertEqual(rep.errors, [], rep.errors)
+
+    def test_evidence_build_generates_valid_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ev_path, rescaled = rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "gates": [{"name": "Lint", "command": "ruff check", "result": "OK"}],
+                    "matrix": [{"criterion": "AUTH-R03", "verification": "test", "evidence": "OK"}],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            self.assertFalse(rescaled)
+            rep = rsdd_check.Report()
+            rsdd_check.validate_evidence_file(ev_path, "evidence.md", rep, check_pending=True)
+            self.assertEqual(rep.errors, [])
+
+    def test_evidence_build_detects_mandatory_rescaling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root, level=1)
+            results_file = root / "results.json"
+            results_file.write_text(
+                json.dumps({"observed_risk": {"a": 1, "b": 1, "c": 0, "d": 0, "e": 2}}),
+                encoding="utf-8",
+            )
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                rc = rsdd.main(["evidence", "build", "001-auth-hardening", "--results", str(results_file), "--spec-dir", str(spec_dir)])
+            self.assertEqual(rc, 2)
+            ev_text = (spec_dir / "changes" / "001-auth-hardening" / "evidence.md").read_text(encoding="utf-8")
+            self.assertIn("Nivel final: 2", ev_text)
+
+    def test_conformance_passes_archived_and_fails_non_compliant(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+
+            with redirect_stdout(io.StringIO()):
+                ok_rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
+            self.assertEqual(ok_rc, 0)
+
+            # Romper spec viva eliminando AUTH-R03 para verificar que conformance falla
+            living = spec_dir / "specs" / "auth" / "spec.md"
+            living.write_text(LIVING_SPEC, encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                bad_rc = rsdd.main(["conformance", "--change", "001-auth-hardening", "--spec-dir", str(spec_dir), "--root", str(root)])
+            self.assertEqual(bad_rc, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

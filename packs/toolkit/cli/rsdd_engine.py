@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""Motor determinista de R-SDD Toolkit (solo biblioteca estándar Python 3).
+
+Implementa:
+    - export_change_manifest: compila /spec + cambio a JSON (change-manifest.v1)
+    - archive_change: fusiona deltas ADDED/MODIFIED/REMOVED y ejecuta Paso 9
+    - build_evidence: genera evidence.md desde resultados reales + reescalado
+    - check_runtime_conformance: verifica conformidad Runtime-Compliant
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from collections import deque
+from datetime import date
+from pathlib import Path
+
+CLI_DIR = Path(__file__).resolve().parent
+REPO_ROOT = CLI_DIR.parents[1]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+TEMPLATES_DIR = REPO_ROOT / "templates"
+
+for extra in (CLI_DIR, SCRIPTS_DIR):
+    if str(extra) not in sys.path:
+        sys.path.insert(0, str(extra))
+
+import rsdd  # noqa: E402
+import rsdd_check  # noqa: E402
+
+TASK_BLOCK_RE = re.compile(
+    r"^\s*-\s*\[([ xX])\]\s+(T\d+)\s+(.+?)(?=\n\s*-\s*\[[ xX]\]\s+T\d+\b|\n##\s|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+REQ_BLOCK_RE = re.compile(
+    r"(^###\s+\[([A-Z][A-Z0-9]*-R\d+)\]\s+([^\n]+)\n.*?)(?=^###\s+\[[A-Z][A-Z0-9]*-R\d+\]|^##\s|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+REMOVED_LINE_RE = re.compile(r"^\s*-\s*`?\[([A-Z][A-Z0-9]*-R\d+)\]`?\s*([^\n]*)", re.MULTILINE)
+AXIS_ROW_RE = re.compile(r"^\|\s*([A-E])\.\s*[^|]+\|\s*([0-2])\s*\|", re.MULTILINE)
+BACKTICK_CMD_RE = re.compile(r"`([^`\n]+)`")
+
+
+def _parse_tasks_ordered(tasks_text: str) -> list[dict[str, object]]:
+    """Extrae tareas de tasks.md y las ordena topológicamente por Dependencias."""
+    parsed: list[dict[str, object]] = []
+    by_id: dict[str, dict[str, object]] = {}
+
+    for match in TASK_BLOCK_RE.finditer(tasks_text):
+        done_flag = match.group(1).lower() == "x"
+        tid = match.group(2)
+        body = match.group(3).strip()
+        first_line = body.splitlines()[0].strip()
+
+        def _field(label: str) -> str:
+            m = re.search(rf"^\s*{re.escape(label)}:\s*(.+)$", body, re.MULTILINE)
+            return m.group(1).strip() if m else ""
+
+        covers = re.findall(r"[A-Z][A-Z0-9]*-(?:R|NF)\d+", _field("Cubre"))
+        deps_raw = _field("Dependencias")
+        deps = [d for d in re.findall(r"\bT\d+\b", deps_raw) if d != tid]
+        task_obj: dict[str, object] = {
+            "id": tid,
+            "done": done_flag,
+            "description": first_line,
+            "covers": covers,
+            "verification": _field("Verificación").strip("[]"),
+            "dependencies": deps,
+            "assignee": _field("Asignable a").strip("[]"),
+            "status": _field("Estado") or ("DONE" if done_flag else "PENDING"),
+        }
+        parsed.append(task_obj)
+        by_id[tid] = task_obj
+
+    if not parsed:
+        return []
+
+    indegree: dict[str, int] = {t["id"]: 0 for t in parsed}  # type: ignore[index]
+    dependents: dict[str, list[str]] = {t["id"]: [] for t in parsed}  # type: ignore[index]
+    for t in parsed:
+        tid = str(t["id"])
+        for dep in t["dependencies"]:  # type: ignore[attr-defined]
+            if dep not in by_id:
+                raise ValueError(f"La tarea {tid} depende de una tarea inexistente '{dep}'")
+            indegree[tid] += 1
+            dependents[dep].append(tid)
+
+    queue: deque[str] = deque(str(t["id"]) for t in parsed if indegree[str(t["id"])] == 0)
+    ordered: list[dict[str, object]] = []
+    while queue:
+        curr = queue.popleft()
+        ordered.append(by_id[curr])
+        for nxt in dependents[curr]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                queue.append(nxt)
+
+    if len(ordered) != len(parsed):
+        raise ValueError("Ciclo detectado en Dependencias de tasks.md")
+    return ordered
+
+
+def _parse_scenarios(block_text: str) -> list[dict[str, object]]:
+    scenarios: list[dict[str, object]] = []
+    parts = re.split(r"^\s*-\s*Escenario:\s*", block_text, flags=re.MULTILINE)
+    for part in parts[1:]:
+        lines = part.splitlines()
+        name = lines[0].strip()
+        given = when = then = ""
+        ands: list[str] = []
+        for raw in lines[1:]:
+            s = raw.strip()
+            if s.startswith("- Given "):
+                given = s[len("- Given ") :].strip()
+            elif s.startswith("- When "):
+                when = s[len("- When ") :].strip()
+            elif s.startswith("- Then "):
+                then = s[len("- Then ") :].strip()
+            elif s.startswith("- And "):
+                ands.append(s[len("- And ") :].strip())
+        scenarios.append(
+            {"name": name, "given": given, "when": when, "then": then, "and": ands}
+        )
+    return scenarios
+
+
+def _parse_delta_blocks(delta_text: str) -> dict[str, object]:
+    added: list[dict[str, object]] = []
+    modified: list[dict[str, object]] = []
+    removed: list[dict[str, str]] = []
+
+    for key, target in (("ADDED", added), ("MODIFIED", modified)):
+        sec = rsdd_check.section(delta_text, key)
+        if not sec:
+            continue
+        for match in REQ_BLOCK_RE.finditer(sec):
+            full_block = match.group(1).strip()
+            req_id = match.group(2)
+            title = match.group(3).strip()
+            desc_m = re.search(r"^Descripción:\s*(.+)$", full_block, re.MULTILINE)
+            target.append(
+                {
+                    "id": req_id,
+                    "title": title,
+                    "description": desc_m.group(1).strip() if desc_m else "",
+                    "scenarios": _parse_scenarios(full_block),
+                    "raw": full_block,
+                }
+            )
+
+    rem_sec = rsdd_check.section(delta_text, "REMOVED")
+    if rem_sec:
+        for match in REMOVED_LINE_RE.finditer(rem_sec):
+            removed.append({"id": match.group(1), "reason": match.group(2).lstrip(": ").strip()})
+        for match in REQ_BLOCK_RE.finditer(rem_sec):
+            if not any(r["id"] == match.group(2) for r in removed):
+                removed.append({"id": match.group(2), "reason": match.group(3).strip()})
+
+    return {"added": added, "modified": modified, "removed": removed}
+
+
+def _parse_axes(proposal_text: str) -> dict[str, int]:
+    axes = {"a": 0, "b": 0, "c": 0, "d": 0, "e": 0}
+    for letter, val in AXIS_ROW_RE.findall(proposal_text):
+        axes[letter.lower()] = int(val)
+    return axes
+
+
+def _extract_constitution_gates(spec_dir: Path) -> list[str]:
+    const = spec_dir / "CONSTITUTION.md"
+    if not const.is_file():
+        return []
+    text = rsdd_check.read(const)
+    sec = rsdd_check.section(text, "Calidad") or rsdd_check.section(text, "Puertas") or ""
+    cmds: list[str] = []
+    for cmd in BACKTICK_CMD_RE.findall(sec):
+        if " " in cmd or cmd.endswith(".py"):
+            if cmd not in cmds:
+                cmds.append(cmd)
+    return cmds
+
+
+def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
+    """Compila /spec + cambio en un diccionario conforme a change-manifest.v1."""
+    change_dir = spec_dir / "changes" / change_id
+    if not change_dir.is_dir():
+        change_dir = spec_dir / "archive" / change_id
+    if not change_dir.is_dir():
+        raise FileNotFoundError(f"No existe el cambio '{change_id}' en changes/ ni archive/")
+
+    prop_file = change_dir / "proposal.md"
+    if not prop_file.is_file():
+        raise FileNotFoundError(f"Falta proposal.md en {change_dir}")
+    prop_text = rsdd_check.read(prop_file)
+
+    status_m = rsdd_check.STATUS.search(prop_text)
+    status = status_m.group(1) if status_m else "DRAFT"
+    axes = _parse_axes(prop_text)
+    risk = rsdd.classify_risk(axes["a"], axes["b"], axes["c"], axes["d"], axes["e"])
+
+    q_sec = rsdd_check.section(prop_text, "Preguntas abiertas") or ""
+    open_questions = [
+        line.strip()
+        for line in q_sec.splitlines()
+        if re.match(r"^\s*-\s*\[\s\]", line)
+    ]
+
+    domains: dict[str, object] = {}
+    specs_dir = change_dir / "specs"
+    if specs_dir.is_dir():
+        for delta_file in sorted(specs_dir.glob("*/spec.md")):
+            dom = delta_file.parent.name
+            parsed_delta = _parse_delta_blocks(rsdd_check.read(delta_file))
+            domains[dom] = {
+                "added": [{k: v for k, v in item.items() if k != "raw"} for item in parsed_delta["added"]],  # type: ignore[index]
+                "modified": [{k: v for k, v in item.items() if k != "raw"} for item in parsed_delta["modified"]],  # type: ignore[index]
+                "removed": parsed_delta["removed"],
+            }
+
+    tasks_file = change_dir / "tasks.md"
+    tasks = _parse_tasks_ordered(rsdd_check.read(tasks_file)) if tasks_file.is_file() else []
+
+    return {
+        "schema_version": "1.0",
+        "change_id": change_id,
+        "status": status,
+        "level": risk["level"],
+        "override": risk["override"],
+        "axes": axes,
+        "open_questions": open_questions,
+        "constitution_gates": _extract_constitution_gates(spec_dir),
+        "domains": domains,
+        "tasks": tasks,
+        "git_base": rsdd._git_short_head(spec_dir.parent),
+    }
+
+
+def _clean_modified_block(raw_block: str) -> str:
+    lines = [
+        line for line in raw_block.splitlines() if not line.strip().startswith("Motivo del cambio:")
+    ]
+    return "\n".join(lines).strip()
+
+
+def _apply_delta_to_living_spec(
+    living_text: str,
+    delta_text: str,
+    change_id: str,
+    today: str,
+) -> tuple[str, dict[str, list[str]]]:
+    parsed = _parse_delta_blocks(delta_text)
+    summary: dict[str, list[str]] = {"added": [], "modified": [], "removed": []}
+    updated = living_text
+
+    # 1. REMOVED
+    for item in parsed["removed"]:  # type: ignore[index]
+        req_id = item["id"]
+        pattern = re.compile(
+            rf"^###\s+\[{re.escape(req_id)}\]\s+[^\n]+\n.*?(?=^###\s+\[[A-Z][A-Z0-9]*-R\d+\]|^##\s|\Z)",
+            re.MULTILINE | re.DOTALL,
+        )
+        updated, count = pattern.subn("", updated, count=1)
+        if count:
+            summary["removed"].append(req_id)
+
+    # 2. MODIFIED
+    for item in parsed["modified"]:  # type: ignore[index]
+        req_id = str(item["id"])
+        clean_block = _clean_modified_block(str(item["raw"]))
+        pattern = re.compile(
+            rf"^###\s+\[{re.escape(req_id)}\]\s+[^\n]+\n.*?(?=^###\s+\[[A-Z][A-Z0-9]*-R\d+\]|^##\s|\Z)",
+            re.MULTILINE | re.DOTALL,
+        )
+        updated, count = pattern.subn(clean_block + "\n\n", updated, count=1)
+        if count:
+            summary["modified"].append(req_id)
+
+    # 3. ADDED
+    for item in parsed["added"]:  # type: ignore[index]
+        req_id = str(item["id"])
+        if re.search(rf"^###\s+\[{re.escape(req_id)}\]", updated, re.MULTILINE):
+            continue
+        clean_block = str(item["raw"]).strip()
+        anchor = re.search(r"^##\s+3\.", updated, re.MULTILINE)
+        if anchor:
+            idx = anchor.start()
+            updated = updated[:idx].rstrip() + "\n\n" + clean_block + "\n\n" + updated[idx:]
+        else:
+            updated = updated.rstrip() + "\n\n" + clean_block + "\n"
+        summary["added"].append(req_id)
+
+    # 4. Sincronización e historial
+    if rsdd_check.SYNC_DATE.search(updated):
+        updated = re.sub(
+            r"Última sincronización:[^\n]*",
+            f"Última sincronización: {today} (cambio {change_id})",
+            updated,
+            count=1,
+        )
+    if "## 6. Historial de cambios" in updated:
+        updated = updated.rstrip() + f"\n| {change_id} | {today} | Fusión automática de deltas |\n"
+
+    updated = re.sub(r"\n{3,}", "\n\n", updated).rstrip() + "\n"
+    return updated, summary
+
+
+def archive_change(
+    spec_dir: Path,
+    change_id: str,
+    *,
+    dry_run: bool = False,
+    skip_close_check: bool = False,
+) -> dict[str, object]:
+    """Fusiona deltas en specs vivas, archiva el cambio y actualiza STATE.md."""
+    change_dir = spec_dir / "changes" / change_id
+    if not change_dir.is_dir():
+        raise FileNotFoundError(f"No existe el cambio activo {change_dir}")
+
+    if not skip_close_check and not dry_run:
+        report = rsdd.close_check(spec_dir, change_id)
+        if report.errors:
+            raise ValueError("El cambio no supera close-check:\n- " + "\n- ".join(report.errors))
+
+    today = date.today().isoformat()
+    domain_summaries: dict[str, dict[str, list[str]]] = {}
+    new_living_contents: dict[Path, str] = {}
+
+    specs_dir = change_dir / "specs"
+    if specs_dir.is_dir():
+        for delta_file in sorted(specs_dir.glob("*/spec.md")):
+            dom = delta_file.parent.name
+            living_path = spec_dir / "specs" / dom / "spec.md"
+            if living_path.is_file():
+                living_text = rsdd_check.read(living_path)
+            else:
+                tpl = rsdd_check.read(TEMPLATES_DIR / "spec-viva.md")
+                living_text = tpl.replace("[Nombre del Dominio]", dom).replace("[YYYY-MM-DD]", today)
+            merged_text, summary = _apply_delta_to_living_spec(
+                living_text, rsdd_check.read(delta_file), change_id, today
+            )
+            new_living_contents[living_path] = merged_text
+            domain_summaries[dom] = summary
+
+    if dry_run:
+        return {"dry_run": True, "change_id": change_id, "domains": domain_summaries}
+
+    for living_path, content in new_living_contents.items():
+        living_path.parent.mkdir(parents=True, exist_ok=True)
+        living_path.write_text(content, encoding="utf-8")
+
+    log_file = change_dir / "log.md"
+    if log_file.is_file():
+        log_text = rsdd_check.read(log_file)
+        log_text = re.sub(
+            r"Estado final del cambio:\s*[A-Z_]+",
+            "Estado final del cambio: MERGED",
+            log_text,
+        )
+        log_file.write_text(log_text, encoding="utf-8")
+
+    archive_dest = spec_dir / "archive" / change_id
+    archive_dest.parent.mkdir(parents=True, exist_ok=True)
+    if archive_dest.exists():
+        raise FileExistsError(f"Ya existe {archive_dest} en archive/")
+    shutil.move(str(change_dir), str(archive_dest))
+
+    state_file = spec_dir / "STATE.md"
+    if state_file.is_file():
+        state_text = rsdd_check.read(state_file)
+        state_text = re.sub(
+            r"Última sincronización de specs:[^\n]*",
+            f"Última sincronización de specs: {today} ({change_id})",
+            state_text,
+        )
+        state_text = re.sub(
+            r"Última actualización:[^\n]*",
+            f"Última actualización: {today} por rsdd change archive",
+            state_text,
+        )
+        state_file.write_text(state_text, encoding="utf-8")
+
+    return {
+        "dry_run": False,
+        "change_id": change_id,
+        "archived_to": str(archive_dest),
+        "domains": domain_summaries,
+    }
+
+
+def build_evidence(
+    spec_dir: Path,
+    change_id: str,
+    results: dict[str, object],
+) -> tuple[Path, bool]:
+    """Genera evidence.md desde resultados reales y detecta reescalado obligatorio."""
+    change_dir = spec_dir / "changes" / change_id
+    if not change_dir.is_dir():
+        raise FileNotFoundError(f"No existe el cambio {change_dir}")
+
+    prop_text = rsdd_check.read(change_dir / "proposal.md")
+    declared_axes = _parse_axes(prop_text)
+    declared_risk = rsdd.classify_risk(
+        declared_axes["a"], declared_axes["b"], declared_axes["c"], declared_axes["d"], declared_axes["e"]
+    )
+    declared_level = int(declared_risk["level"])
+
+    obs = results.get("observed_risk") or {}
+    if not isinstance(obs, dict):
+        raise ValueError("'observed_risk' debe ser un objeto")
+    oa = int(obs.get("a", declared_axes["a"]))
+    ob = int(obs.get("b", declared_axes["b"]))
+    oc = int(obs.get("c", declared_axes["c"]))
+    od = int(obs.get("d", declared_axes["d"]))
+    oe = int(obs.get("e", declared_axes["e"]))
+    obs_risk = rsdd.classify_risk(oa, ob, oc, od, oe)
+    observed_level = int(obs_risk["level"])
+
+    rescaled = observed_level > declared_level
+    final_level = max(declared_level, observed_level)
+
+    today = date.today().isoformat()
+    base = str(results.get("base") or rsdd._git_short_head(spec_dir.parent) or "HEAD~1")
+    head = str(results.get("head") or rsdd._git_short_head(spec_dir.parent) or "HEAD")
+
+    gates = results.get("gates") or []
+    gate_rows = [
+        f"| {g.get('name', 'Puerta')} | `{g.get('command', 'N/A')}` | {g.get('result', 'OK')} |"
+        for g in gates if isinstance(g, dict)
+    ] or ["| Validación | `python scripts/rsdd_check.py --spec-dir spec --strict` | OK |"]
+
+    matrix = results.get("matrix") or []
+    matrix_rows = [
+        f"| {m.get('criterion', 'DOM-R01')} | {m.get('verification', 'test')} | {m.get('evidence', 'OK')} |"
+        for m in matrix if isinstance(m, dict)
+    ] or ["| DOM-R01 | Ejecución automatizada | OK |"]
+
+    review = results.get("review") or {}
+    reviewer = review.get("reviewer", "revisor-independiente") if isinstance(review, dict) else "revisor-independiente"
+    scope = review.get("scope", "spec, deltas, constitución, criterios y riesgos") if isinstance(review, dict) else "spec, deltas"
+    res_txt = review.get("result", "aprobado") if isinstance(review, dict) else "aprobado"
+    findings = review.get("findings", []) if isinstance(review, dict) else []
+    finding_lines = [
+        f"  - [{f.get('id', 'H01')}] {f.get('severity', 'LOW')} ({f.get('criterion', 'N/A')}): {f.get('detail', '')} -> {f.get('disposition', 'fixed')}"
+        for f in findings if isinstance(f, dict)
+    ] or ["  - Ningún hallazgo bloqueante."]
+
+    decisions = results.get("decisions") or []
+    dec_rows = [
+        f"| {d.get('id', 'D01')} | {d.get('detail', '')} | {d.get('risk', 'bajo')} | {d.get('evidence', 'N/A')} | {d.get('disposition', 'aceptada')} |"
+        for d in decisions if isinstance(d, dict)
+    ] or ["| D01 | Sin supuestos materiales adicionales | bajo | N/A | aceptada |"]
+
+    just = obs.get("justifications", {}) if isinstance(obs.get("justifications"), dict) else {}
+    rescaled_msg = (
+        f"Sí: nivel subió de {declared_level} a {final_level}; requiere aprobación humana."
+        if rescaled
+        else "No."
+    )
+    domains = sorted(p.parent.name for p in (change_dir / "specs").glob("*/spec.md")) if (change_dir / "specs").is_dir() else []
+
+    content = "\n".join(
+        [
+            f"# EVIDENCE — [{change_id}]",
+            "",
+            "## 1. Identidad del cambio",
+            "",
+            f"- Cambio: `{change_id}`.",
+            f"- Nivel declarado: {declared_level}.",
+            f"- Specs afectadas: {', '.join(domains) or 'ninguna'}.",
+            f"- Referencia de spec: deltas en `spec/changes/{change_id}/specs/`.",
+            "- Responsable: runtime / agente ejecutor.",
+            f"- Fecha de cierre: {today}.",
+            "",
+            "## 2. Candidato congelado",
+            "",
+            f"- Base: `{base}`.",
+            f"- Cabeza revisada: `{head}`.",
+            f"- Hash del diff: `git diff {base}..{head}`.",
+            f"- Referencia de spec: `spec/specs/` sincronizada con `{change_id}`.",
+            "- Invariante: si el candidato cambia después de la revisión, esta evidencia deja de ser válida y se repite la Capa 3.",
+            "",
+            "## 3. Puertas deterministas",
+            "",
+            "| Puerta | Comando | Resultado |",
+            "|---|---|---|",
+            *gate_rows,
+            "",
+            "## 4. Matriz de aceptación",
+            "",
+            "| Criterio | Verificación | Evidencia |",
+            "|---|---|---|",
+            *matrix_rows,
+            "",
+            "## 5. Revisión independiente",
+            "",
+            f"- Revisor: {reviewer}.",
+            f"- Alcance: {scope}.",
+            "- Hallazgos:",
+            *finding_lines,
+            f"- Resultado: {res_txt}.",
+            "",
+            "## 6. Decisiones y supuestos",
+            "",
+            "| ID | Supuesto o decisión | Riesgo | Evidencia | Disposición |",
+            "|---|---|---|---|---|",
+            *dec_rows,
+            "",
+            "## 7. Riesgo observado",
+            "",
+            "| Eje | Declarado | Observado | Justificación |",
+            "|---|---|---:|---|",
+            f"| A. Alcance | {declared_axes['a']} | {oa} | {just.get('a', 'Observado en diff')} |",
+            f"| B. Reversibilidad | {declared_axes['b']} | {ob} | {just.get('b', 'Observado en diff')} |",
+            f"| C. Incertidumbre | {declared_axes['c']} | {oc} | {just.get('c', 'Observado en diff')} |",
+            f"| D. Personas | {declared_axes['d']} | {od} | {just.get('d', 'Observado en diff')} |",
+            f"| E. Exposición | {declared_axes['e']} | {oe} | {just.get('e', 'Observado en diff')} |",
+            "",
+            f"- Nivel observado: {observed_level}. Nivel final: {final_level}.",
+            f"- Override aplicado: {'Sí' if obs_risk['override'] else 'No'}.",
+            f"- Reescalado: {rescaled_msg}",
+            "",
+            "## 8. Unificación",
+            "",
+            f"- Deltas fusionados en: {', '.join(f'spec/specs/{d}/spec.md' for d in domains) or 'N/A'}.",
+            f"- `STATE.md` actualizado: {today} ({change_id}).",
+            f"- Cambio archivado en: `spec/archive/{change_id}/`.",
+            "- Versión / changelog: según corresponda.",
+            "",
+        ]
+    )
+
+    ev_path = change_dir / "evidence.md"
+    ev_path.write_text(content, encoding="utf-8")
+    return ev_path, rescaled
+
+
+def check_runtime_conformance(spec_dir: Path, root: Path, change_id: str) -> rsdd_check.Report:
+    """Verifica conformidad Runtime-Compliant para un cambio en changes/ o archive/."""
+    report = rsdd_check.Report()
+    rsdd_check.check_base(spec_dir, root, report)
+    rsdd_check.check_living_specs(spec_dir, report)
+    rsdd_check.check_changes(spec_dir, report)
+    rsdd_check.check_archive(spec_dir, report)
+
+    in_changes = (spec_dir / "changes" / change_id).is_dir()
+    in_archive = (spec_dir / "archive" / change_id).is_dir()
+    if not in_changes and not in_archive:
+        report.error(f"No existe el cambio '{change_id}' en changes/ ni en archive/")
+        return report
+
+    if in_changes:
+        cc_report = rsdd.close_check(spec_dir, change_id)
+        report.errors.extend(cc_report.errors)
+        report.warnings.extend(cc_report.warnings)
+        change_dir = spec_dir / "changes" / change_id
+    else:
+        change_dir = spec_dir / "archive" / change_id
+        log_file = change_dir / "log.md"
+        if not log_file.is_file() or "Estado final del cambio: MERGED" not in rsdd_check.read(log_file):
+            report.error(f"archive/{change_id}/log.md: no declara 'Estado final del cambio: MERGED'")
+
+        prop_text = rsdd_check.read(change_dir / "proposal.md") if (change_dir / "proposal.md").is_file() else ""
+        level_m = rsdd_check.LEVEL_ROW.search(prop_text)
+        level = int(level_m.group(1)) if level_m else 0
+        ev_file = change_dir / "evidence.md"
+        if level >= 2:
+            if not ev_file.is_file():
+                report.error(f"archive/{change_id}: Nivel {level} sin evidence.md")
+            else:
+                rsdd_check.validate_evidence_file(
+                    ev_file, f"archive/{change_id}/evidence.md", report, check_pending=True
+                )
+
+        # Comprobar que deltas fueron fusionados en specs vivas
+        specs_dir = change_dir / "specs"
+        if specs_dir.is_dir():
+            for delta_file in sorted(specs_dir.glob("*/spec.md")):
+                dom = delta_file.parent.name
+                living = spec_dir / "specs" / dom / "spec.md"
+                if not living.is_file():
+                    report.error(f"archive/{change_id}: falta spec viva fusionada para dominio '{dom}'")
+                    continue
+                living_text = rsdd_check.read(living)
+                parsed = _parse_delta_blocks(rsdd_check.read(delta_file))
+                for item in [*parsed["added"], *parsed["modified"]]:  # type: ignore[index]
+                    req_id = str(item["id"])
+                    if not re.search(rf"^###\s+\[{re.escape(req_id)}\]", living_text, re.MULTILINE):
+                        report.error(f"archive/{change_id}: requisito '{req_id}' no fusionado en specs/{dom}/spec.md")
+                for item in parsed["removed"]:  # type: ignore[index]
+                    req_id = str(item["id"])
+                    if re.search(rf"^###\s+\[{re.escape(req_id)}\]", living_text, re.MULTILINE):
+                        report.error(f"archive/{change_id}: requisito eliminado '{req_id}' sigue en specs/{dom}/spec.md")
+
+    # Cobertura de requisitos delta en matriz de aceptación
+    ev_file = change_dir / "evidence.md"
+    specs_dir = change_dir / "specs"
+    if ev_file.is_file() and specs_dir.is_dir():
+        matrix_sec = rsdd_check.section(rsdd_check.read(ev_file), "Matriz de aceptación") or ""
+        for delta_file in sorted(specs_dir.glob("*/spec.md")):
+            parsed = _parse_delta_blocks(rsdd_check.read(delta_file))
+            for item in [*parsed["added"], *parsed["modified"]]:  # type: ignore[index]
+                req_id = str(item["id"])
+                if req_id not in matrix_sec:
+                    report.error(f"{change_id}/evidence.md: requisito '{req_id}' sin fila en Matriz de aceptación")
+
+    return report

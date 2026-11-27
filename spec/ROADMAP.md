@@ -17,6 +17,8 @@
   externo) y registro priorizado de fricciones.
 - Estado: PENDING
 - Dependencias: Fase 1 completada.
+- Regla vigente: **congelación de nuevas features en R-SDD tras `v0.6.0` hasta
+  completar esta fase**.
 
 ## Fase 3: `v0.4.0` — Toolkit ejecutable (CLI ligera + GitHub Action)
 
@@ -39,6 +41,16 @@
   puede apoyarse en `v0.5.0`).
 - Cambios incluidos:
   - [x] `005-studio-ingles-y-multirepo` (Nivel 2)
+
+## Fase 4.5: `v0.6.0` — Motor determinista de deltas, manifiesto y conformidad
+
+- Objetivo verificable: validación estricta de deltas activos y ciclos de tareas,
+  `change export` (`contracts/change-manifest.v1.md`), `change archive`,
+  `evidence build` y `rsdd conformance` pasando las 3 suites `unittest`.
+- Estado: DONE
+- Dependencias: Fase 4 completada.
+- Cambios incluidos:
+  - [x] `006-motor-determinista-deltas-y-manifiesto` (Nivel 2)
 
 ## Fase 5: `v1.0.0` — Estabilización Core y Runtime Conformance
 
