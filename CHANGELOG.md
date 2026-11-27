@@ -10,6 +10,19 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [0.4.0] — 2026-11-27
+
+### Añadido
+
+- CLI ligera opcional `packs/toolkit/cli/rsdd.py` en biblioteca estándar de
+  Python 3 (`init`, `check`, `classify`, `change new`, `change close-check` y
+  `status`) delegando la validación en `scripts/rsdd_check.py`.
+- GitHub Composite Action reutilizable en `packs/toolkit/action/action.yml` y
+  dogfooding en `.github/workflows/rsdd.yml`.
+- Suite de tests unitarios `packs/toolkit/cli/test_rsdd_cli.py` (5 tests).
+- Ampliación de `VER-R10` en `spec/specs/verificacion/spec.md` con `close-check`
+  y validación mediante acción de CI.
+
 ## [0.3.0] — 2026-11-26
 
 ### Añadido

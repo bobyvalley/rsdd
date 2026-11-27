@@ -23,8 +23,11 @@
 - Objetivo verificable: CLI interactiva ligera (`rsdd init/new/check/close-check`)
   en biblioteca estándar y GitHub Action reutilizable probadas en CI con
   degradación limpia.
-- Estado: PENDING
-- Dependencias: Fase 2 completada.
+- Estado: DONE
+- Dependencias: Fase 1 completada (Fase 2 de validación real sigue pendiente y
+  puede apoyarse en `v0.4.0`).
+- Cambios incluidos:
+  - [x] `004-toolkit-cli-y-github-action` (Nivel 2)
 
 ## Fase 4: `v0.5.0` — Studio local opcional, inglés y guía multi-repo
 

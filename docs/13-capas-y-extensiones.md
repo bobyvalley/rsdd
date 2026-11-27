@@ -8,7 +8,7 @@ obligatoria. Todo proyecto parte de **`Core`** (100% Markdown + Git) y activa
 flowchart TD
   CORE["R-SDD Core (Obligatorio)<br/>Specs vivas, niveles A–E, 9 pasos, deltas, evidence.md"]
   DEL["Pack Delivery (Opcional)<br/>Brief, PRD por outcomes, arquitectura, épicas"]
-  TOOL["Pack Toolkit (Opcional)<br/>Flujos conversacionales y futura CLI/Action"]
+  TOOL["Pack Toolkit (Opcional)<br/>Flujos conversacionales, CLI ligera y GitHub Action"]
   RUN["Runtime externo (Opcional)<br/>Motor de agentes conforme por contrato"]
 
   DEL -->|"depende de"| CORE
@@ -45,11 +45,11 @@ flowchart TD
   invariantes y salidas definidas en
   [`contracts/runtime-conformance.md`](../contracts/runtime-conformance.md).
 
-## 4. Visión futura (fuera de `v0.3.0`)
+## 4. Visión futura (fuera de `v0.4.0`)
 
-- `v0.4.0`: CLI interactiva ligera (`rsdd`) en biblioteca estándar y GitHub Action.
-- `v0.5.0`: `packs/studio/` (UI local opcional *local-first* sobre `/spec`) y
-  traducción al inglés (`docs/en/`).
+- `v0.5.0`: `packs/studio/` (UI local opcional *local-first* sobre `/spec`),
+  traducción al inglés (`docs/en/`) y guía multi-repositorio.
+- `v1.0.0`: estabilización de `Core` y suite `Runtime Conformance`.
 
 Referencias: [`packs/delivery/README.md`](../packs/delivery/README.md) y
 [`packs/toolkit/README.md`](../packs/toolkit/README.md).

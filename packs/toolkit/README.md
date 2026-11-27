@@ -7,11 +7,10 @@ artefactos R-SDD sin acoplar `Core` a ninguna herramienta.
 - **Degradación limpia**: si dejas de usar `Toolkit`, todos los archivos de
   `/spec` siguen siendo Markdown puro 100% editables a mano.
 
-## Qué incluye en `v0.3.0`
+## 1. Flujos conversacionales (`prompts/`)
 
-Flujos conversacionales agnósticos (`prompts/`) para cualquier agente o IDE de
-IA, pensados para sustituir el síndrome de la página en blanco por entrevistas
-fluidas paso a paso:
+Flujos agnósticos para cualquier agente o IDE de IA, pensados para sustituir el
+síndrome de la página en blanco por entrevistas fluidas paso a paso:
 
 | Flujo | Cuándo usarlo | Qué genera o completa |
 |---|---|---|
@@ -20,7 +19,27 @@ fluidas paso a paso:
 | [`prompts/asistente-cierre.md`](prompts/asistente-cierre.md) | En Pasos 8 y 9 antes de archivar | `evidence.md`, riesgo observado, fusión y `STATE.md` |
 | [`prompts/entrevista-delivery.md`](prompts/entrevista-delivery.md) | Solo en Nivel 3 si usas `packs/delivery/` | `brief.md`, `prd.md`, `vision.md` y troceado en cambios Nivel 1–2 |
 
-## Hoja de ruta de `Toolkit`
+## 2. CLI ligera (`cli/rsdd.py`)
 
-- `v0.4.0`: CLI interactiva ligera (`rsdd init / new / check / close-check`) en
-  biblioteca estándar de Python y GitHub Action reutilizable.
+Implementada en biblioteca estándar de Python 3 (cero dependencias externas).
+Delega la validación en `scripts/rsdd_check.py`.
+
+| Comando | Propósito |
+|---|---|
+| `python packs/toolkit/cli/rsdd.py init [--target .] [--profile standard] [--pack delivery]` | Inicializa `/spec`, `AGENTS.md` y opcionalmente `packs/delivery/` |
+| `python packs/toolkit/cli/rsdd.py check [--strict] [--check-links]` | Ejecuta el validador determinista `rsdd_check.py` |
+| `python packs/toolkit/cli/rsdd.py classify --a 1 --b 2 --c 0 --d 0 --e 0` | Calcula suma, nivel, override `B=2`/`E=2` y tabla Markdown (soporta `--interactive`) |
+| `python packs/toolkit/cli/rsdd.py change new <slug> [--level 2] [--domains auth,pagos]` | Crea `spec/changes/NNN-slug/` autonumerado con plantillas del nivel |
+| `python packs/toolkit/cli/rsdd.py change close-check <NNN-slug>` | Comprueba si propuesta, tareas y `evidence.md` están listos para Paso 9 |
+| `python packs/toolkit/cli/rsdd.py status` | Muestra un resumen rápido de `STATE.md`, specs vivas y cambios activos |
+
+Tests unitarios del CLI:
+
+```bash
+python -m unittest discover -s packs/toolkit/cli -p "test_*.py" -v
+```
+
+## 3. GitHub Composite Action (`action/`)
+
+Acción reutilizable sin Node.js ni Docker para ejecutar `rsdd_check.py` en CI.
+Documentación y ejemplos en [`action/README.md`](action/README.md).

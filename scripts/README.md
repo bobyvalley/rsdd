@@ -62,8 +62,12 @@ python -m unittest discover -s scripts -p "test_*.py" -v
 
 `scripts/test_rsdd_check.py` usa únicamente la biblioteca estándar (`unittest`).
 
-## CI
+## CI y Toolkit opcional
 
-`.github/workflows/rsdd.yml` ejecuta los tests unitarios del validador, valida
-`spec` y `examples/minimal/spec` y prueba `scripts/init-rsdd.sh` en cada push a
-`main` y en cada PR.
+`.github/workflows/rsdd.yml` ejecuta los tests unitarios del validador y de la
+CLI, valida `spec` (mediante `packs/toolkit/action/`) y `examples/minimal/spec`
+y prueba `scripts/init-rsdd.sh` en cada push a `main` y en cada PR.
+
+Para crear cambios autonumerados, clasificar ejes A–E o validar el cierre
+(`close-check`) desde consola, puedes usar la CLI opcional en
+[`packs/toolkit/cli/rsdd.py`](../packs/toolkit/cli/rsdd.py).

@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-11-26 23:23 por Roberto Lavalle + agente R-SDD
-Última sincronización de specs: 2026-11-26 (003-capas-contratos-y-flujos)
+Última actualización: 2026-11-27 06:17 por Roberto Lavalle + agente R-SDD
+Última sincronización de specs: 2026-11-27 (004-toolkit-cli-y-github-action)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (`v0.3.0` completada)
+Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (`v0.4.0` completada)
 
 ## 1. Cambios activos
 
@@ -12,26 +12,24 @@ Fase actual (ROADMAP): Fase 2 — Validación en proyecto real (`v0.3.0` complet
 | — | — | — | — | — | Ninguno |
 
 No hay cambios activos. Los cambios `000-fundacion-rsdd`,
-`001-evidencia-ejecutable`, `002-pulido-v021-y-licencia` y
-`003-capas-contratos-y-flujos` están archivados.
+`001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`,
+`003-capas-contratos-y-flujos` y `004-toolkit-cli-y-github-action` están
+archivados.
 
 ## 2. Última acción relevante
 
-- 2026-11-26: fundación de R-SDD como metodología y especificación normativa.
-  Creados `/spec`, `/docs`, `/templates`, `/examples/minimal`, `/scripts`, ADRs
-  de fundación y validador determinista.
-- 2026-11-26: cambio `001-evidencia-ejecutable` cerrado (`v0.2.0`).
-- 2026-11-26: cambio `002-pulido-v021-y-licencia` cerrado (`v0.2.1`, licencia MIT).
-- 2026-11-26: cambio `003-capas-contratos-y-flujos` cerrado (`v0.3.0`);
-  `ADR-0007`, `spec/ROADMAP.md`, `contracts/runtime-conformance.md`,
-  `packs/delivery/`, `packs/toolkit/prompts/`, `--check-links` y `docs/13`.
+- 2026-11-26: fundación (`v0.1.0`), evidencia ejecutable (`v0.2.0`), licencia
+  MIT (`v0.2.1`) y capas opcionales + contratos (`v0.3.0`).
+- 2026-11-27: cambio `004-toolkit-cli-y-github-action` cerrado (`v0.4.0`);
+  CLI ligera `packs/toolkit/cli/rsdd.py`, Composite Action en
+  `packs/toolkit/action/`, suite `test_rsdd_cli.py` y dogfooding en CI.
 
 ## 3. Siguiente acción prevista
 
-- Fase 2 (`spec/ROADMAP.md`): validar `v0.3.0` en 1–2 proyectos reales
+- Fase 2 (`spec/ROADMAP.md`): validar `v0.4.0` en 1–2 proyectos reales
   (incluyendo prueba de conformidad con un runtime externo) y registrar fricciones.
-- Fase 3 (`v0.4.0`): CLI interactiva ligera + GitHub Action en `packs/toolkit/`.
-- Fase 4 (`v0.5.0`): `packs/studio/` (UI local opcional) + traducción al inglés (`P02`).
+- Fase 4 (`v0.5.0`): `packs/studio/` (UI local opcional) + traducción al inglés
+  (`P02`) + guía multi-repo en `/contracts`.
 
 ## 4. Bloqueos abiertos (BLOCKED)
 
@@ -45,6 +43,7 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 
 ## 6. Deuda o avisos recientes (DONE_WITH_CONCERNS / hotfixes pendientes)
 
+- Fase 2 (validación en proyecto real) pendiente de ejecución.
 - Traducción al inglés pendiente (P02).
 - El validador cubre estructura, matriz de aceptación y enlaces relativos; no
   valida calidad semántica de la revisión.

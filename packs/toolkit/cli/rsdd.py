@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""CLI ligera opcional de R-SDD Toolkit (solo biblioteca estándar Python).
+
+Subcomandos:
+    init                Inicializa una estructura R-SDD (minimal|standard|full)
+    check               Delega en scripts/rsdd_check.py
+    classify            Calcula nivel de riesgo A-E y override B=2/E=2
+    change new          Crea un cambio autonumerado NNN-slug
+    change close-check  Comprueba si un cambio está listo para el Paso 9
+    status              Muestra un resumen rápido del estado en /spec
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+CLI_DIR = Path(__file__).resolve().parent
+REPO_ROOT = CLI_DIR.parents[2]
+TEMPLATES_DIR = REPO_ROOT / "templates"
+DELIVERY_TEMPLATES_DIR = REPO_ROOT / "packs" / "delivery" / "templates"
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import rsdd_check  # noqa: E402
+
+SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+CHANGE_NUM_PATTERN = re.compile(r"^(\d{3})-")
+PENDING_TASK_PATTERN = re.compile(r"^\s*-\s*\[\s\]\s+T\d+\b", re.MULTILINE)
+
+LEVEL_ARTIFACTS = {
+    0: ["commit claro", "spec viva si cambia comportamiento"],
+    1: ["proposal.md corto", "tasks.md", "criterios Given/When/Then", "log.md"],
+    2: ["proposal.md", "design.md", "deltas en specs/", "tasks.md", "log.md", "evidence.md", "ADR si aplica"],
+    3: ["todo lo de Nivel 2", "brief/PRD", "arquitectura", "ROADMAP.md", "troceado en Nivel 1-2"],
+}
+
+
+def classify_risk(a: int, b: int, c: int, d: int, e: int) -> dict[str, object]:
+    """Calcula suma, nivel y artefactos activados a partir de los ejes A-E."""
+    axes = {"A": a, "B": b, "C": c, "D": d, "E": e}
+    for name, value in axes.items():
+        if value not in (0, 1, 2):
+            raise ValueError(f"El eje {name} debe ser 0, 1 o 2 (recibido: {value})")
+
+    total = a + b + c + d + e
+    if total <= 2:
+        level = 0
+    elif total <= 4:
+        level = 1
+    elif total <= 7:
+        level = 2
+    else:
+        level = 3
+
+    override = b == 2 or e == 2
+    if override and level < 2:
+        level = 2
+
+    return {
+        "total": total,
+        "level": level,
+        "override": override,
+        "artifacts": LEVEL_ARTIFACTS[level],
+    }
+
+
+def _copy_if_needed(src: Path, dst: Path, force: bool, label: str) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists() and not force:
+        print(f"  ! Se omite (ya existe): {label}")
+        return
+    shutil.copyfile(src, dst)
+    print(f"  + {label}")
+
+
+def _write_if_needed(dst: Path, content: str, force: bool, label: str) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists() and not force:
+        print(f"  ! Se omite (ya existe): {label}")
+        return
+    dst.write_text(content, encoding="utf-8")
+    print(f"  + {label}")
+
+
+def init_project(
+    target: Path,
+    profile: str = "standard",
+    packs: list[str] | None = None,
+    force: bool = False,
+) -> int:
+    """Inicializa una estructura R-SDD en target con el perfil y packs dados."""
+    if profile not in ("minimal", "standard", "full"):
+        print(f"ERROR: perfil inválido '{profile}'", file=sys.stderr)
+        return 1
+    if not TEMPLATES_DIR.is_dir():
+        print(f"ERROR: no existe {TEMPLATES_DIR}", file=sys.stderr)
+        return 1
+
+    target_root = target.resolve()
+    spec_dir = target_root / "spec"
+    for folder in ("specs", "changes", "archive"):
+        (spec_dir / folder).mkdir(parents=True, exist_ok=True)
+
+    print(f"Inicializando R-SDD en: {target_root} (perfil: {profile})")
+    _copy_if_needed(TEMPLATES_DIR / "constitution.md", spec_dir / "CONSTITUTION.md", force, "spec/CONSTITUTION.md")
+    _copy_if_needed(TEMPLATES_DIR / "project.md", spec_dir / "PROJECT.md", force, "spec/PROJECT.md")
+    _copy_if_needed(TEMPLATES_DIR / "state.md", spec_dir / "STATE.md", force, "spec/STATE.md")
+    _copy_if_needed(TEMPLATES_DIR / "glossary.md", spec_dir / "GLOSSARY.md", force, "spec/GLOSSARY.md")
+    _copy_if_needed(TEMPLATES_DIR / "agents.md", target_root / "AGENTS.md", force, "AGENTS.md")
+
+    _write_if_needed(
+        spec_dir / "specs" / "README.md",
+        "# Specs vivas\n\nCrea una carpeta por dominio: `spec/specs/<dominio>/spec.md`.\n",
+        force,
+        "spec/specs/README.md",
+    )
+    _write_if_needed(
+        spec_dir / "changes" / "README.md",
+        "# Cambios en curso\n\nCada cambio vive en `spec/changes/<NNN-slug>/`.\n",
+        force,
+        "spec/changes/README.md",
+    )
+    _write_if_needed(
+        spec_dir / "archive" / "README.md",
+        "# Archivo\n\nSolo lectura. Cambios cerrados (`MERGED`) o abandonados (`ABANDONED`).\n",
+        force,
+        "spec/archive/README.md",
+    )
+
+    if profile != "minimal":
+        (spec_dir / "decisions").mkdir(parents=True, exist_ok=True)
+        (spec_dir / "architecture").mkdir(parents=True, exist_ok=True)
+        (target_root / "contracts").mkdir(parents=True, exist_ok=True)
+        _write_if_needed(
+            spec_dir / "architecture" / "README.md",
+            "# Arquitectura\n\nVisión, dominios, puertos y contratos (Nivel 2–3).\n",
+            force,
+            "spec/architecture/README.md",
+        )
+        _write_if_needed(
+            target_root / "contracts" / "README.md",
+            "# Contratos públicos compartidos\n\nAPIs, eventos y esquemas entre servicios.\n",
+            force,
+            "contracts/README.md",
+        )
+
+    if profile == "full":
+        (spec_dir / "product").mkdir(parents=True, exist_ok=True)
+        _copy_if_needed(TEMPLATES_DIR / "roadmap.md", spec_dir / "ROADMAP.md", force, "spec/ROADMAP.md")
+        _write_if_needed(
+            spec_dir / "product" / "README.md",
+            "# Producto\n\nSolo Nivel 3: brief, PRD y épicas.\n",
+            force,
+            "spec/product/README.md",
+        )
+
+    if packs and "delivery" in packs:
+        if not DELIVERY_TEMPLATES_DIR.is_dir():
+            print(f"ERROR: no existe {DELIVERY_TEMPLATES_DIR}", file=sys.stderr)
+            return 1
+        _copy_if_needed(DELIVERY_TEMPLATES_DIR / "brief.md", spec_dir / "product" / "brief.md", force, "spec/product/brief.md")
+        _copy_if_needed(DELIVERY_TEMPLATES_DIR / "prd.md", spec_dir / "product" / "prd.md", force, "spec/product/prd.md")
+        _copy_if_needed(DELIVERY_TEMPLATES_DIR / "architecture.md", spec_dir / "architecture" / "vision.md", force, "spec/architecture/vision.md")
+        _write_if_needed(
+            spec_dir / "product" / "epics" / "README.md",
+            "# Épicas\n\nDescomposición de épicas en cambios Nivel 1–2 usando `packs/delivery/templates/epic.md`.\n",
+            force,
+            "spec/product/epics/README.md",
+        )
+
+    return 0
+
+
+def next_change_number(spec_dir: Path) -> int:
+    """Calcula el siguiente número NNN revisando changes/ y archive/."""
+    highest = 0
+    for folder_name in ("changes", "archive"):
+        parent = spec_dir / folder_name
+        if not parent.is_dir():
+            continue
+        for entry in parent.iterdir():
+            if not entry.is_dir():
+                continue
+            match = CHANGE_NUM_PATTERN.match(entry.name)
+            if match:
+                highest = max(highest, int(match.group(1)))
+    return highest + 1
+
+
+def _git_short_head(cwd: Path) -> str | None:
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0:
+            sha = res.stdout.strip()
+            return sha or None
+    except OSError:
+        return None
+    return None
+
+
+def _render_template(template_path: Path, replacements: dict[str, str]) -> str:
+    content = template_path.read_text(encoding="utf-8")
+    for old, new in replacements.items():
+        content = content.replace(old, new)
+    return content
+
+
+def create_change(
+    spec_dir: Path,
+    slug: str,
+    level: int = 2,
+    domains: list[str] | None = None,
+) -> Path:
+    """Crea una carpeta spec/changes/NNN-slug con las plantillas del nivel."""
+    if not SLUG_PATTERN.match(slug):
+        raise ValueError(f"Slug inválido '{slug}' (usa kebab-case: [a-z0-9-])")
+    if level not in (1, 2, 3):
+        raise ValueError(f"Nivel inválido '{level}' para carpeta de cambio (usa 1, 2 o 3)")
+
+    num = next_change_number(spec_dir)
+    change_id = f"{num:03d}-{slug}"
+    change_dir = spec_dir / "changes" / change_id
+    if change_dir.exists():
+        raise FileExistsError(f"Ya existe el cambio {change_dir}")
+
+    change_dir.mkdir(parents=True, exist_ok=False)
+    today = date.today().isoformat()
+    replacements = {
+        "[ID: NNN-slug]": change_id,
+        "[NNN-slug]": change_id,
+        "`[NNN-slug]`": f"`{change_id}`",
+        "[YYYY-MM-DD]": today,
+    }
+
+    for name in ("proposal.md", "tasks.md", "log.md"):
+        rendered = _render_template(TEMPLATES_DIR / name, replacements)
+        (change_dir / name).write_text(rendered, encoding="utf-8")
+
+    if level >= 2:
+        for name in ("design.md", "evidence.md"):
+            rendered = _render_template(TEMPLATES_DIR / name, replacements)
+            if name == "evidence.md":
+                sha = _git_short_head(spec_dir.parent)
+                if sha:
+                    rendered = rendered.replace("[commit o referencia]", sha, 1)
+            (change_dir / name).write_text(rendered, encoding="utf-8")
+
+        dom_list = [d.strip() for d in (domains or ["dominio"]) if d.strip()]
+        for dom in dom_list:
+            dom_dir = change_dir / "specs" / dom
+            dom_dir.mkdir(parents=True, exist_ok=True)
+            delta_repl = {**replacements, "[dominio]": dom}
+            rendered = _render_template(TEMPLATES_DIR / "delta-spec.md", delta_repl)
+            (dom_dir / "spec.md").write_text(rendered, encoding="utf-8")
+
+    return change_dir
+
+
+def close_check(spec_dir: Path, change_id: str) -> rsdd_check.Report:
+    """Comprueba si un cambio en spec/changes/<id> está listo para el Paso 9."""
+    report = rsdd_check.Report()
+    change_dir = spec_dir / "changes" / change_id
+    if not change_dir.is_dir():
+        report.error(f"No existe el cambio {change_dir}")
+        return report
+
+    proposal = change_dir / "proposal.md"
+    if not proposal.is_file():
+        report.error(f"{change_id}: falta proposal.md")
+        return report
+
+    prop_text = rsdd_check.read(proposal)
+    status_match = rsdd_check.STATUS.search(prop_text)
+    status = status_match.group(1) if status_match else None
+    if status != "APPROVED":
+        report.error(f"{change_id}/proposal.md: Estado debe ser APPROVED (actual: {status or 'ninguno'})")
+
+    questions = rsdd_check.section(prop_text, "Preguntas abiertas")
+    if questions and ("[Pendiente]" in questions or re.search(r"-\s*\[ \]", questions)):
+        report.error(f"{change_id}/proposal.md: quedan preguntas abiertas")
+
+    level_match = rsdd_check.LEVEL_ROW.search(prop_text)
+    level = int(level_match.group(1)) if level_match else 0
+
+    tasks = change_dir / "tasks.md"
+    if not tasks.is_file():
+        report.error(f"{change_id}: falta tasks.md")
+    else:
+        tasks_text = rsdd_check.read(tasks)
+        rsdd_check.check_tasks(change_dir, report)
+        pending_tasks = len(PENDING_TASK_PATTERN.findall(tasks_text))
+        if pending_tasks > 0:
+            report.error(f"{change_id}/tasks.md: quedan {pending_tasks} tarea(s) sin completar")
+
+    if not (change_dir / "log.md").is_file():
+        report.error(f"{change_id}: falta log.md")
+
+    if level >= 2:
+        if not (change_dir / "design.md").is_file():
+            report.error(f"{change_id}: Nivel {level} sin design.md")
+        deltas = change_dir / "specs"
+        if not deltas.is_dir() or not any(deltas.glob("*/spec.md")):
+            report.error(f"{change_id}: Nivel {level} sin deltas en specs/")
+        evidence = change_dir / "evidence.md"
+        if not evidence.is_file():
+            report.error(f"{change_id}: Nivel {level} sin evidence.md")
+        else:
+            rsdd_check.validate_evidence_file(
+                evidence, f"{change_id}/evidence.md", report, check_pending=True
+            )
+            ev_text = rsdd_check.read(evidence)
+            if "Pendiente de " in ev_text or "[resultado o referencia]" in ev_text:
+                report.error(f"{change_id}/evidence.md: contiene marcadores pendientes")
+
+    return report
+
+
+def format_status(spec_dir: Path) -> str:
+    """Genera un resumen conciso de una pantalla sobre el estado de /spec."""
+    lines: list[str] = [f"R-SDD status: {spec_dir}"]
+    state = spec_dir / "STATE.md"
+    if state.is_file():
+        for raw in rsdd_check.read(state).splitlines():
+            if raw.startswith("Última actualización:") or raw.startswith("Última sincronización de specs:"):
+                lines.append(f"  {raw}")
+    else:
+        lines.append("  ERROR: falta STATE.md")
+
+    specs_count = len(list((spec_dir / "specs").glob("*/spec.md"))) if (spec_dir / "specs").is_dir() else 0
+    archive_count = (
+        len([p for p in (spec_dir / "archive").iterdir() if p.is_dir() and not p.name.startswith(".")])
+        if (spec_dir / "archive").is_dir()
+        else 0
+    )
+    lines.append(f"  Specs vivas: {specs_count} | Archivados: {archive_count}")
+
+    changes_dir = spec_dir / "changes"
+    active = (
+        sorted(p for p in changes_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+        if changes_dir.is_dir()
+        else []
+    )
+    if not active:
+        lines.append("  Cambios activos: ninguno")
+    else:
+        lines.append("  Cambios activos:")
+        for ch in active:
+            prop = ch / "proposal.md"
+            status = "SIN_PROPUESTA"
+            if prop.is_file():
+                m = rsdd_check.STATUS.search(rsdd_check.read(prop))
+                if m:
+                    status = m.group(1)
+            tasks_info = "0/0"
+            tasks_file = ch / "tasks.md"
+            if tasks_file.is_file():
+                t_text = rsdd_check.read(tasks_file)
+                total_t = len(rsdd_check.TASK_LINE.findall(t_text))
+                done_t = len(re.findall(r"^\s*-\s*\[[xX]\]\s+T\d+\b", t_text, re.MULTILINE))
+                tasks_info = f"{done_t}/{total_t}"
+            lines.append(f"    - {ch.name} [{status}] tareas: {tasks_info}")
+
+    return "\n".join(lines)
+
+
+def _cmd_classify(args: argparse.Namespace) -> int:
+    if args.interactive:
+        a = int(input("A. Alcance (0=archivo, 1=dominio, 2=varios): ").strip())
+        b = int(input("B. Reversibilidad (0=trivial, 1=esfuerzo, 2=irreversible): ").strip())
+        c = int(input("C. Incertidumbre (0=claro, 1=cómo, 2=qué/quién): ").strip())
+        d = int(input("D. Personas (0=una, 1=equipo, 2=varios equipos): ").strip())
+        e = int(input("E. Exposición (0=interno, 1=usuarios, 2=seguridad/PII/pagos): ").strip())
+    else:
+        values = (args.a, args.b, args.c, args.d, args.e)
+        if any(v is None for v in values):
+            print("ERROR: indica --a --b --c --d --e o usa --interactive", file=sys.stderr)
+            return 1
+        a, b, c, d, e = values
+
+    try:
+        res = classify_risk(a, b, c, d, e)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    print("| Eje | Puntuación (0/1/2) |")
+    print("|---|---:|")
+    print(f"| A. Alcance | {a} |")
+    print(f"| B. Reversibilidad | {b} |")
+    print(f"| C. Incertidumbre | {c} |")
+    print(f"| D. Personas | {d} |")
+    print(f"| E. Exposición | {e} |")
+    override_txt = "Sí (B=2 o E=2)" if res["override"] else "No"
+    print(f"| **Total y nivel** | **{res['total']} → Nivel {res['level']}** (Override: {override_txt}) |")
+    print(f"Artefactos activados: {', '.join(res['artifacts'])}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="rsdd", description="CLI ligera de R-SDD Toolkit.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_init = sub.add_parser("init", help="Inicializa R-SDD en un proyecto")
+    p_init.add_argument("--target", default=".", help="Directorio destino")
+    p_init.add_argument("--profile", choices=["minimal", "standard", "full"], default="standard")
+    p_init.add_argument("--pack", action="append", choices=["delivery"], help="Packs opcionales a copiar")
+    p_init.add_argument("--force", action="store_true", help="Sobrescribir archivos existentes")
+
+    p_check = sub.add_parser("check", help="Ejecuta el validador determinista")
+    p_check.add_argument("--spec-dir", default="spec")
+    p_check.add_argument("--root", default=".")
+    p_check.add_argument("--strict", action="store_true")
+    p_check.add_argument("--check-links", action="store_true")
+
+    p_cls = sub.add_parser("classify", help="Calcula clasificación A-E y nivel")
+    p_cls.add_argument("--a", type=int, help="Alcance (0-2)")
+    p_cls.add_argument("--b", type=int, help="Reversibilidad (0-2)")
+    p_cls.add_argument("--c", type=int, help="Incertidumbre (0-2)")
+    p_cls.add_argument("--d", type=int, help="Personas (0-2)")
+    p_cls.add_argument("--e", type=int, help="Exposición (0-2)")
+    p_cls.add_argument("--interactive", action="store_true", help="Modo entrevista interactiva")
+
+    p_change = sub.add_parser("change", help="Gestiona cambios en spec/changes/")
+    sub_change = p_change.add_subparsers(dest="change_cmd", required=True)
+
+    p_new = sub_change.add_parser("new", help="Crea un cambio autonumerado NNN-slug")
+    p_new.add_argument("slug", help="Nombre corto en kebab-case")
+    p_new.add_argument("--level", type=int, choices=[1, 2, 3], default=2)
+    p_new.add_argument("--domains", default="", help="Dominios separados por coma")
+    p_new.add_argument("--spec-dir", default="spec")
+    p_new.add_argument("--a", type=int)
+    p_new.add_argument("--b", type=int)
+    p_new.add_argument("--c", type=int)
+    p_new.add_argument("--d", type=int)
+    p_new.add_argument("--e", type=int)
+
+    p_cc = sub_change.add_parser("close-check", help="Verifica si un cambio está listo para Paso 9")
+    p_cc.add_argument("change_id", help="ID de la carpeta en spec/changes/")
+    p_cc.add_argument("--spec-dir", default="spec")
+
+    p_status = sub.add_parser("status", help="Resumen rápido del estado de /spec")
+    p_status.add_argument("--spec-dir", default="spec")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "init":
+        return init_project(Path(args.target), args.profile, args.pack, args.force)
+
+    if args.command == "check":
+        check_argv = ["--spec-dir", args.spec_dir, "--root", args.root]
+        if args.strict:
+            check_argv.append("--strict")
+        if args.check_links:
+            check_argv.append("--check-links")
+        old_argv = sys.argv
+        try:
+            sys.argv = ["rsdd_check.py", *check_argv]
+            return rsdd_check.main()
+        finally:
+            sys.argv = old_argv
+
+    if args.command == "classify":
+        return _cmd_classify(args)
+
+    if args.command == "change":
+        spec_dir = Path(args.spec_dir).resolve()
+        if args.change_cmd == "new":
+            level = args.level
+            axes = (args.a, args.b, args.c, args.d, args.e)
+            if all(v is not None for v in axes):
+                level = int(classify_risk(*axes)["level"])
+                if level == 0:
+                    print("Nivel calculado: 0 (no requiere carpeta en spec/changes/).")
+                    return 0
+            domains = [d for d in args.domains.split(",") if d.strip()] if args.domains else None
+            try:
+                created = create_change(spec_dir, args.slug, level=level, domains=domains)
+            except (ValueError, FileExistsError) as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            print(f"Cambio creado (Nivel {level}): {created}")
+            return 0
+
+        if args.change_cmd == "close-check":
+            report = close_check(spec_dir, args.change_id)
+            for msg in report.errors:
+                print(f"  ERROR  {msg}")
+            for msg in report.warnings:
+                print(f"  WARN   {msg}")
+            if report.errors:
+                print(f"Resultado close-check: {len(report.errors)} error(es)")
+                return 1
+            print(f"Resultado close-check: {args.change_id} listo para Paso 9 (Unificar).")
+            return 0
+
+    if args.command == "status":
+        print(format_status(Path(args.spec_dir).resolve()))
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

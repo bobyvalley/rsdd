@@ -21,7 +21,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v0.3.0` — capas opcionales, contratos y flujos conversacionales. La
+Estado: `v0.4.0` — Toolkit ejecutable (CLI ligera y GitHub Action). La
 metodología está en evolución; las decisiones se registran como ADRs y los
 cambios de método se tramitan como cambios R-SDD.
 
@@ -103,7 +103,7 @@ Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md) y
 ├── templates/              Kit de plantillas listas para copiar
 ├── packs/                  Packs opcionales sobre Core (sin acoplarlo)
 │   ├── delivery/           Brief, PRD, arquitectura y troceado Nivel 3 (Markdown)
-│   └── toolkit/            Flujos conversacionales para agentes/IDEs
+│   └── toolkit/            Flujos conversacionales, CLI ligera y GitHub Action
 ├── examples/minimal/       Ejemplo completo de proyecto con R-SDD
 ├── scripts/                Inicializador y validador de estructura
 ├── spec/                   Especificación normativa de R-SDD (dogfooding)
@@ -254,9 +254,11 @@ Plantillas y packs opcionales: [`templates/README.md`](templates/README.md),
 - `v0.2.0` / `v0.2.1` — Evidencia ejecutable y licencia MIT.
 - `v0.3.0` — Capas opcionales (`packs/delivery/`, `packs/toolkit/prompts/`),
   contrato `contracts/runtime-conformance.md` y `--check-links`.
+- `v0.4.0` — Toolkit ejecutable: CLI ligera (`packs/toolkit/cli/rsdd.py`) en
+  biblioteca estándar y GitHub Composite Action (`packs/toolkit/action/`).
 - Próximo (ver [`spec/ROADMAP.md`](spec/ROADMAP.md)): validación en proyectos
-  reales, CLI ligera + GitHub Action (`v0.4.0`), `packs/studio/` + traducción al
-  inglés (`v0.5.0`) y estabilización `v1.0.0`.
+  reales (Fase 2), `packs/studio/` + traducción al inglés (`v0.5.0`) y
+  estabilización `v1.0.0`.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

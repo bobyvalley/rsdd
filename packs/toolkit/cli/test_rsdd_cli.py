@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Tests unitarios para packs/toolkit/cli/rsdd.py (solo biblioteca estándar)."""
+
+from __future__ import annotations
+
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+CLI_DIR = Path(__file__).resolve().parent
+REPO_ROOT = CLI_DIR.parents[2]
+if str(CLI_DIR) not in sys.path:
+    sys.path.insert(0, str(CLI_DIR))
+
+import rsdd  # noqa: E402
+
+
+class RsddCliTests(unittest.TestCase):
+    def test_classify_levels_and_overrides(self) -> None:
+        self.assertEqual(rsdd.classify_risk(0, 0, 0, 0, 0)["level"], 0)
+        self.assertEqual(rsdd.classify_risk(1, 1, 0, 0, 1)["level"], 1)
+        self.assertEqual(rsdd.classify_risk(2, 1, 1, 1, 1)["level"], 2)
+
+        b_override = rsdd.classify_risk(0, 2, 0, 0, 0)
+        self.assertEqual(b_override["level"], 2)
+        self.assertTrue(b_override["override"])
+
+        e_override = rsdd.classify_risk(0, 0, 0, 0, 2)
+        self.assertEqual(e_override["level"], 2)
+        self.assertTrue(e_override["override"])
+
+        self.assertEqual(rsdd.classify_risk(2, 2, 2, 1, 1)["level"], 3)
+
+        with self.assertRaises(ValueError):
+            rsdd.classify_risk(3, 0, 0, 0, 0)
+
+    def test_init_full_with_delivery_pack_and_clean_check(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = rsdd.main(
+                    ["init", "--target", str(target), "--profile", "full", "--pack", "delivery"]
+                )
+            self.assertEqual(rc, 0)
+            self.assertTrue((target / "spec" / "CONSTITUTION.md").is_file())
+            self.assertTrue((target / "spec" / "ROADMAP.md").is_file())
+            self.assertTrue((target / "spec" / "product" / "brief.md").is_file())
+            self.assertTrue((target / "spec" / "product" / "prd.md").is_file())
+            self.assertTrue((target / "spec" / "architecture" / "vision.md").is_file())
+
+            with redirect_stdout(io.StringIO()):
+                check_rc = rsdd.main(
+                    ["check", "--spec-dir", str(target / "spec"), "--root", str(target)]
+                )
+            self.assertEqual(check_rc, 0)
+
+    def test_change_new_autonumbering_and_level2_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(target), "--profile", "standard"])
+            spec_dir = target / "spec"
+
+            with redirect_stdout(io.StringIO()):
+                rc1 = rsdd.main(
+                    ["change", "new", "primero", "--level", "1", "--spec-dir", str(spec_dir)]
+                )
+            self.assertEqual(rc1, 0)
+            c1 = spec_dir / "changes" / "001-primero"
+            self.assertTrue((c1 / "proposal.md").is_file())
+            self.assertTrue((c1 / "tasks.md").is_file())
+            self.assertTrue((c1 / "log.md").is_file())
+            self.assertFalse((c1 / "design.md").exists())
+            self.assertFalse((c1 / "evidence.md").exists())
+
+            with redirect_stdout(io.StringIO()):
+                rc2 = rsdd.main(
+                    [
+                        "change",
+                        "new",
+                        "segundo",
+                        "--level",
+                        "2",
+                        "--domains",
+                        "auth,pagos",
+                        "--spec-dir",
+                        str(spec_dir),
+                    ]
+                )
+            self.assertEqual(rc2, 0)
+            c2 = spec_dir / "changes" / "002-segundo"
+            self.assertTrue((c2 / "design.md").is_file())
+            self.assertTrue((c2 / "evidence.md").is_file())
+            self.assertTrue((c2 / "specs" / "auth" / "spec.md").is_file())
+            self.assertTrue((c2 / "specs" / "pagos" / "spec.md").is_file())
+            self.assertIn("002-segundo", (c2 / "proposal.md").read_text(encoding="utf-8"))
+
+    def test_change_close_check_fails_when_incomplete_and_passes_when_ready(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(target), "--profile", "standard"])
+                rsdd.main(
+                    [
+                        "change",
+                        "new",
+                        "demo",
+                        "--level",
+                        "2",
+                        "--domains",
+                        "auth",
+                        "--spec-dir",
+                        str(target / "spec"),
+                    ]
+                )
+            spec_dir = target / "spec"
+            change_dir = spec_dir / "changes" / "001-demo"
+
+            with redirect_stdout(io.StringIO()):
+                fail_rc = rsdd.main(
+                    ["change", "close-check", "001-demo", "--spec-dir", str(spec_dir)]
+                )
+            self.assertEqual(fail_rc, 1)
+
+            (change_dir / "proposal.md").write_text(
+                "# PROPOSAL — 001-demo\nEstado: APPROVED\n"
+                "| **Total y nivel** | **5 → Nivel 2** |\n"
+                "## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            (change_dir / "tasks.md").write_text(
+                "# TASKS — 001-demo\n\n- [x] T01  Implementar\n"
+                "      Cubre: [AUTH-R01]\n      Verificación: `unittest`\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
+            (change_dir / "evidence.md").write_text(
+                "\n".join(
+                    [
+                        "# EVIDENCE — 001-demo",
+                        "## 1. Identidad del cambio",
+                        "- Cambio: `001-demo`",
+                        "## 2. Candidato congelado",
+                        "- Cabeza revisada: `abc1234`",
+                        "## 3. Puertas deterministas",
+                        "| Puerta | Comando | Resultado |",
+                        "|---|---|---|",
+                        "| Tests | `python -m unittest` | OK |",
+                        "## 4. Matriz de aceptación",
+                        "| Criterio | Verificación | Evidencia |",
+                        "|---|---|---|",
+                        "| AUTH-R01 | `unittest` | OK |",
+                        "## 5. Revisión independiente",
+                        "- Resultado: aprobado",
+                        "## 6. Decisiones y supuestos",
+                        "| ID | Supuesto | Riesgo | Evidencia | Disposición |",
+                        "|---|---|---|---|---|",
+                        "| D01 | Ninguno | Bajo | N/A | Aceptada |",
+                        "## 7. Riesgo observado",
+                        "| Eje | Declarado | Observado | Justificación |",
+                        "|---|---|---:|---|",
+                        "| A. Alcance | 1 | 1 | Igual |",
+                        "## 8. Unificación",
+                        "- `STATE.md` actualizado: 2026-11-27",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            with redirect_stdout(io.StringIO()):
+                ok_rc = rsdd.main(
+                    ["change", "close-check", "001-demo", "--spec-dir", str(spec_dir)]
+                )
+            self.assertEqual(ok_rc, 0)
+
+    def test_check_and_status_on_repo(self) -> None:
+        with redirect_stdout(io.StringIO()):
+            check_rc = rsdd.main(
+                [
+                    "check",
+                    "--spec-dir",
+                    str(REPO_ROOT / "spec"),
+                    "--root",
+                    str(REPO_ROOT),
+                    "--strict",
+                    "--check-links",
+                ]
+            )
+        self.assertEqual(check_rc, 0)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            status_rc = rsdd.main(["status", "--spec-dir", str(REPO_ROOT / "spec")])
+        self.assertEqual(status_rc, 0)
+        self.assertIn("Specs vivas:", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

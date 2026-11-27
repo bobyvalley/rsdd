@@ -1,0 +1,44 @@
+name: "R-SDD Check"
+description: "Valida estructura, evidencia, sincronización y enlaces relativos R-SDD"
+
+inputs:
+  spec-dir:
+    description: "Ruta al directorio /spec a validar"
+    required: false
+    default: "spec"
+  root:
+    description: "Raíz del repositorio para validar AGENTS.md y enlaces"
+    required: false
+    default: "."
+  strict:
+    description: "Tratar avisos como errores ('true' o 'false')"
+    required: false
+    default: "false"
+  check-links:
+    description: "Comprobar enlaces relativos entre archivos Markdown ('true' o 'false')"
+    required: false
+    default: "false"
+  python-version:
+    description: "Versión de Python a configurar"
+    required: false
+    default: "3.12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run R-SDD validator
+      shell: bash
+      run: |
+        ARGS=(--spec-dir "${{ inputs.spec-dir }}" --root "${{ inputs.root }}")
+        if [[ "${{ inputs.strict }}" == "true" ]]; then
+          ARGS+=(--strict)
+        fi
+        if [[ "${{ inputs.check-links }}" == "true" ]]; then
+          ARGS+=(--check-links)
+        fi
+        python "${{ github.action_path }}/../../../scripts/rsdd_check.py" "${ARGS[@]}"

@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-26 (cambio 003-capas-contratos-y-flujos)
+Última sincronización: 2026-11-27 (cambio 004-toolkit-cli-y-github-action)
 
 ## 1. Propósito y fronteras
 
@@ -180,7 +180,8 @@ humana.
 Descripción: R-SDD define conformidad verificable por capa (`Core-Compliant`,
 `Delivery-Compliant`, `Toolkit-Compliant`, `Runtime-Compliant`) mediante
 contratos públicos y puertas deterministas, e incluye la comprobación automática
-de enlaces relativos entre documentos Markdown (`--check-links`).
+de enlaces relativos entre documentos Markdown (`--check-links`), la validación
+previa al cierre (`close-check`) y su ejecución en CI.
 
 - Escenario: enlace relativo roto
   - Given un documento `.md` con enlace relativo a una ruta inexistente
@@ -191,6 +192,16 @@ de enlaces relativos entre documentos Markdown (`--check-links`).
   - Given un motor externo que ejecuta un cambio Nivel 2
   - When completa la ejecución respetando las puertas y emite `evidence.md`
   - Then pasa `rsdd_check.py --strict`
+
+- Escenario: verificación previa al cierre (`close-check`)
+  - Given un cambio Nivel 2 en `spec/changes/<id>/` con tareas pendientes o `evidence.md` incompleto
+  - When se ejecuta `close-check`
+  - Then reporta error y bloquea el cierre
+
+- Escenario: validación en CI mediante acción reutilizable
+  - Given un repositorio con `/spec`
+  - When ejecuta la acción de CI de Toolkit
+  - Then delega en `rsdd_check.py` sin alterar las reglas de `Core`
 
 ## 3. Invariantes
 
@@ -232,3 +243,4 @@ de enlaces relativos entre documentos Markdown (`--check-links`).
 | 001-evidencia-ejecutable | 2026-11-26 | Matriz de aceptación y hallazgos trazables |
 | 002-pulido-v021-y-licencia | 2026-11-26 | Matriz con una o más filas por criterio o escenario |
 | 003-capas-contratos-y-flujos | 2026-11-26 | Conformidad por capa y comprobación de enlaces |
+| 004-toolkit-cli-y-github-action | 2026-11-27 | Comprobación previa al cierre (`close-check`) y Action CI |
