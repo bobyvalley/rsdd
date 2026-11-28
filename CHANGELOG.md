@@ -10,6 +10,23 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.5.0] — 2026-11-28
+
+### Añadido
+
+- **Ejemplo ejecutable completo (`examples/todo-api/`)**: código en Python 3
+  estándar (`src/todo_service.py`), 6 tests `unittest` reales
+  (`tests/test_todo_service.py`), `/spec` completo y cambio
+  `001-gestion-tareas` archivado (`RUNTIME-COMPLIANT` y `lint`-clean),
+  verificado en `.github/workflows/rsdd.yml`.
+- **Publicación PyPI sin credenciales estáticas**: metadatos completos en
+  `pyproject.toml` (`keywords`, `classifiers`, `[project.urls]`), workflow
+  `.github/workflows/publish-pypi.yml` (build + `twine check` + smoke test de
+  wheel + OIDC Trusted Publishing) y guía `docs/16-publicacion-pypi.md`.
+- Actualización de `VER-R10` en `spec/specs/verificacion/spec.md`,
+  `spec/ROADMAP.md` (Fase 10 `DONE`), `README.md`, `README.en.md` y tests en
+  `packs/toolkit/cli/test_rsdd_cli.py`.
+
 ## [1.4.0] — 2026-11-28
 
 ### Añadido

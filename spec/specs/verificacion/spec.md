@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-28 (cambio 014-calidad-semantica-y-revision)
+Última sincronización: 2026-11-28 (cambio 015-ejemplo-ejecutable-y-pypi)
 
 ## 1. Propósito y fronteras
 
@@ -188,7 +188,8 @@ Descripción: R-SDD define conformidad verificable por capa (`Core-Compliant`,
 `Delivery-Compliant`, `Toolkit-Compliant`, `Runtime-Compliant`) mediante
 contratos públicos y puertas deterministas, e incluye la comprobación automática
 de enlaces relativos entre documentos Markdown (`--check-links`), la validación
-previa al cierre (`close-check`) y su ejecución en CI.
+previa al cierre (`close-check`), la verificación de ejemplos ejecutables con
+código y tests reales, y su ejecución en CI.
 
 - Escenario: enlace relativo roto
   - Given un documento `.md` con enlace relativo a una ruta inexistente
@@ -214,6 +215,11 @@ previa al cierre (`close-check`) y su ejecución en CI.
   - Given un pack opcional con su propio workflow de CI (por ejemplo `Studio`)
   - When se modifican archivos del pack
   - Then su workflow valida sus pruebas sin acoplar ni ralentizar el workflow de `Core`
+
+- Escenario: ejemplo ejecutable completo verificado en CI
+  - Given un ejemplo ejecutable con código, tests automatizados y `/spec` cerrado (`examples/todo-api/`)
+  - When se ejecutan sus tests, `rsdd_check.py --strict --check-links`, `conformance` y `rsdd lint --strict`
+  - Then todos terminan en verde demostrando trazabilidad completa de punta a punta
 
 ### [VER-R11] Consistencia de deltas, grafo de tareas y conformidad ejecutable
 
@@ -351,3 +357,4 @@ independiente humana o de agente limpio.
 | 011-concurrencia-state-y-deltas | 2026-11-28 | Fusión automática de deltas |
 | 012-metricas-verificacion | 2026-11-28 | Fusión automática de deltas |
 | 014-calidad-semantica-y-revision | 2026-11-28 | Fusión automática de deltas |
+| 015-ejemplo-ejecutable-y-pypi | 2026-11-28 | Fusión automática de deltas |

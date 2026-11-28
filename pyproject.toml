@@ -4,13 +4,31 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rsdd-cli"
-version = "1.4.0"
+version = "1.5.0"
 description = "Risk-Scaled Spec-Driven Development (R-SDD) — CLI ligera y motor determinista sin dependencias externas"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [{ name = "Roberto Lavalle" }]
+keywords = ["sdd", "spec-driven-development", "rsdd", "ai-agents", "governance", "verification"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/bobyvalley/rsdd"
+Repository = "https://github.com/bobyvalley/rsdd"
+Issues = "https://github.com/bobyvalley/rsdd/issues"
+Changelog = "https://github.com/bobyvalley/rsdd/blob/main/CHANGELOG.md"
 
 [project.scripts]
 rsdd = "packs.toolkit.cli.rsdd:main"

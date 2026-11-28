@@ -38,6 +38,18 @@ jobs:
       - name: Validate minimal example
         run: python scripts/rsdd_check.py --spec-dir examples/minimal/spec
 
+      - name: Run executable example tests (examples/todo-api)
+        run: python -m unittest discover -s examples/todo-api/tests -p "test_*.py" -v
+
+      - name: Validate executable example (spec, conformance, lint)
+        run: |
+          python scripts/rsdd_check.py --spec-dir examples/todo-api/spec --root examples/todo-api --strict --check-links
+          python packs/toolkit/cli/rsdd.py conformance --spec-dir examples/todo-api/spec --root examples/todo-api --change 001-gestion-tareas
+          python packs/toolkit/cli/rsdd.py lint --spec-dir examples/todo-api/spec --root examples/todo-api --strict
+
+      - name: Run static quality lint on R-SDD repo
+        run: python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root .
+
       - name: Test initializer script
         run: |
           bash scripts/init-rsdd.sh /tmp/rsdd-ci-check full

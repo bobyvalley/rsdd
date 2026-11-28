@@ -20,13 +20,14 @@ Este repositorio contiene:
 - la **especificación normativa** de R-SDD en [`/spec`](spec/);
 - el **manual operativo** en [`/docs`](docs/);
 - el **kit de plantillas copiables** en [`/templates`](templates/);
-- un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
+- un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/) y un **ejemplo ejecutable con código y tests reales** en [`/examples/todo-api`](examples/todo-api/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.4.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
-determinista, concurrencia, métricas, adaptadores IDE y `rsdd lint`/`review`). La
-metodología evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como
-cambios R-SDD.
+Estado: `v1.5.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+determinista, concurrencia, métricas, adaptadores IDE, `rsdd lint`/`review`,
+ejemplo ejecutable `examples/todo-api/` y empaquetado PyPI). La metodología
+evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como cambios
+R-SDD.
 
 > **Empieza en 5 minutos**: solo necesitas 4 archivos Markdown en `/spec`
 > (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md` y una spec viva). Todo lo demás
@@ -251,6 +252,7 @@ una **capa de método y gobierno** que hace que todos esos elementos encajen.
 | [`docs/13-capas-y-extensiones.md`](docs/13-capas-y-extensiones.md) | Matriz de capacidades, packs opcionales y conformidad |
 | [`docs/14-adopcion-brownfield.md`](docs/14-adopcion-brownfield.md) | Adopción incremental en proyectos existentes (brownfield) |
 | [`docs/15-migracion-v1.md`](docs/15-migracion-v1.md) | Guía de migración desde `0.x` a `v1.0.0` |
+| [`docs/16-publicacion-pypi.md`](docs/16-publicacion-pypi.md) | Instalación de `rsdd-cli` y publicación OIDC en PyPI |
 
 Plantillas, documentación en inglés y packs opcionales:
 [`templates/README.md`](templates/README.md), [`docs/en/README.md`](docs/en/README.md),

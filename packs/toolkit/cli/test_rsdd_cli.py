@@ -211,6 +211,9 @@ class RsddCliTests(unittest.TestCase):
         pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(pyproject["project"]["version"], expected_version)
         self.assertEqual(pyproject["project"]["dependencies"], [])
+        self.assertIn("Repository", pyproject["project"]["urls"])
+        self.assertGreater(len(pyproject["project"]["classifiers"]), 0)
+        self.assertTrue((REPO_ROOT / ".github" / "workflows" / "publish-pypi.yml").is_file())
 
     def test_state_sync_cli_check_and_fix(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -338,6 +341,39 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc_pack, 0)
             self.assertTrue(pack_path.is_file())
             self.assertIn("REVIEW PACK", pack_path.read_text(encoding="utf-8"))
+
+    def test_todo_api_example_is_runtime_compliant_and_lint_clean(self) -> None:
+        todo_root = REPO_ROOT / "examples" / "todo-api"
+        todo_spec = todo_root / "spec"
+        with redirect_stdout(io.StringIO()):
+            rc_chk = rsdd.main(
+                [
+                    "check",
+                    "--spec-dir",
+                    str(todo_spec),
+                    "--root",
+                    str(todo_root),
+                    "--strict",
+                    "--check-links",
+                ]
+            )
+            rc_sync = rsdd.main(["state", "sync", "--spec-dir", str(todo_spec), "--check"])
+            rc_conf = rsdd.main(
+                [
+                    "conformance",
+                    "--spec-dir",
+                    str(todo_spec),
+                    "--root",
+                    str(todo_root),
+                    "--change",
+                    "001-gestion-tareas",
+                ]
+            )
+            rc_lint = rsdd.main(["lint", "--spec-dir", str(todo_spec), "--root", str(todo_root), "--strict"])
+        self.assertEqual(rc_chk, 0)
+        self.assertEqual(rc_sync, 0)
+        self.assertEqual(rc_conf, 0)
+        self.assertEqual(rc_lint, 0)
 
 
 if __name__ == "__main__":

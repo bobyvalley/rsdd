@@ -104,8 +104,10 @@
 
 - Objetivo verificable: ejemplo ejecutable con código + tests reales pasando en
   CI y publicación automatizada de `rsdd-cli` en PyPI.
-- Estado: PENDING
+- Estado: DONE
 - Dependencias: Fase 9 completada.
+- Cambios incluidos:
+  - [x] `015-ejemplo-ejecutable-y-pypi` (Nivel 2)
 
 ## Reglas
 
