@@ -360,6 +360,9 @@ def check_changes(spec_dir: Path, report: Report) -> None:
         report.error("No existe spec/changes/")
         return
 
+    active_added: dict[tuple[str, str], list[str]] = {}
+    active_touched: dict[tuple[str, str], list[str]] = {}
+
     for change in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
         if change.name.startswith("_") or change.name.startswith("."):
             continue
@@ -375,6 +378,16 @@ def check_changes(spec_dir: Path, report: Report) -> None:
         check_tasks(change, report, delta_ids=delta_ids)
         check_evidence(change, report)
 
+        deltas_dir = change / "specs"
+        if deltas_dir.is_dir():
+            for delta_file in sorted(deltas_dir.glob("*/spec.md")):
+                dom = delta_file.parent.name
+                parsed = parse_delta_ids(read(delta_file))
+                for req_id in parsed["added"]:
+                    active_added.setdefault((dom, req_id), []).append(change.name)
+                for req_id in [*parsed["modified"], *parsed["removed"]]:
+                    active_touched.setdefault((dom, req_id), []).append(change.name)
+
         log = change / "log.md"
         if log.is_file():
             log_text = read(log)
@@ -386,6 +399,17 @@ def check_changes(spec_dir: Path, report: Report) -> None:
                     report.warn(
                         f"{change.name}/log.md: contiene placeholders de plantilla sin completar"
                     )
+
+    for (dom, req_id), changes_list in sorted(active_added.items()):
+        if len(changes_list) > 1:
+            report.error(
+                f"Colisión concurrente ADDED en dominio '{dom}' para '{req_id}': cambios {', '.join(changes_list)}"
+            )
+    for (dom, req_id), changes_list in sorted(active_touched.items()):
+        if len(changes_list) > 1:
+            report.warn(
+                f"Solapamiento concurrente en dominio '{dom}' para '{req_id}': cambios {', '.join(changes_list)} (coordinar orden de fusión)"
+            )
 
 
 def check_archive(spec_dir: Path, report: Report) -> None:

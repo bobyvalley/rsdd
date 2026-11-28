@@ -23,9 +23,10 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.0.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
-determinista y CLI empaquetable sin dependencias). La metodología evoluciona bajo
-SemVer (`ADR-0003`) y los cambios se tramitan como cambios R-SDD.
+Estado: `v1.1.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+determinista, concurrencia multi-PR y CLI empaquetable sin dependencias). La
+metodología evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como
+cambios R-SDD.
 
 > **Empieza en 5 minutos**: solo necesitas 4 archivos Markdown en `/spec`
 > (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md` y una spec viva). Todo lo demás

@@ -7,7 +7,7 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
@@ -200,16 +200,38 @@ class RsddCliTests(unittest.TestCase):
     def test_version_flag_and_pyproject_zero_dependencies(self) -> None:
         import tomllib
 
+        expected_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
         out = io.StringIO()
         with redirect_stdout(out):
             with self.assertRaises(SystemExit) as cm:
                 rsdd.main(["--version"])
         self.assertEqual(cm.exception.code, 0)
-        self.assertIn("rsdd 1.0.0", out.getvalue())
+        self.assertIn(f"rsdd {expected_version}", out.getvalue())
 
         pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertEqual(pyproject["project"]["version"], "1.0.0")
+        self.assertEqual(pyproject["project"]["version"], expected_version)
         self.assertEqual(pyproject["project"]["dependencies"], [])
+
+    def test_state_sync_cli_check_and_fix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(target), "--profile", "standard"])
+                rsdd.main(["change", "new", "primero", "--level", "2", "--domains", "auth", "--spec-dir", str(target / "spec")])
+            spec_dir = target / "spec"
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                rc_stale = rsdd.main(["state", "sync", "--spec-dir", str(spec_dir), "--check"])
+            self.assertEqual(rc_stale, 1)
+
+            with redirect_stdout(io.StringIO()):
+                rc_sync = rsdd.main(["state", "sync", "--spec-dir", str(spec_dir)])
+            self.assertEqual(rc_sync, 0)
+
+            with redirect_stdout(io.StringIO()):
+                rc_ok = rsdd.main(["state", "sync", "--spec-dir", str(spec_dir), "--check"])
+            self.assertEqual(rc_ok, 0)
+            self.assertIn("001-primero", (spec_dir / "STATE.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

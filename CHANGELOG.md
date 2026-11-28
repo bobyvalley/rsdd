@@ -10,6 +10,24 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.1.0] — 2026-11-28
+
+### Añadido
+
+- **Concurrencia multi-PR sin conflictos en `STATE.md`**: nuevo subcomando
+  `rsdd state sync [--spec-dir spec] [--check] [--json]` y función
+  `sync_state()` en `rsdd_engine.py`, que reconstruyen determinísticamente
+  `## 1. Cambios activos` desde `spec/changes/` y `spec/archive/` preservando
+  intactas las secciones humanas `## 2`–`## 6` (también invocado al archivar).
+- **Detección de colisiones entre cambios activos concurrentes** en
+  `scripts/rsdd_check.py`: `ERROR` si dos cambios activos declaran `ADDED` para
+  el mismo `DOM-RXX` en el mismo dominio, y `WARN` si ambos modifican o
+  eliminan el mismo `DOM-RXX`.
+- Actualización de `ART-R05`, `VER-R11`, `docs/07-escenarios.md` y
+  `spec/ROADMAP.md` (Fases 6–8).
+- 5 nuevos tests unitarios en `test_rsdd_check.py`, `test_rsdd_cli.py` y
+  `test_rsdd_engine.py`.
+
 ## [1.0.0] — 2026-11-28
 
 ### Estabilización y hitos

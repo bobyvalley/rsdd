@@ -513,6 +513,122 @@ def _append_archive_event_to_state(state_text: str, change_id: str, today: str) 
     return state_text[: sec_m.start(2)] + new_body + state_text[sec_m.end(2) :]
 
 
+def _collect_active_change_row(change_dir: Path) -> str:
+    prop_file = change_dir / "proposal.md"
+    prop_text = rsdd_check.read(prop_file) if prop_file.is_file() else ""
+    level_m = rsdd_check.LEVEL_ROW.search(prop_text)
+    nivel = f"N{level_m.group(1)}" if level_m else "N?"
+    status_m = rsdd_check.STATUS.search(prop_text)
+    estado = status_m.group(1) if status_m else "DRAFT"
+    autor_m = re.search(r"^Autor:\s*([^|\n]+)", prop_text, re.MULTILINE)
+    autor = autor_m.group(1).strip() if autor_m else "—"
+
+    specs_dir = change_dir / "specs"
+    doms = sorted(p.parent.name for p in specs_dir.glob("*/spec.md")) if specs_dir.is_dir() else []
+    dominios = ", ".join(doms) or "—"
+
+    tasks_file = change_dir / "tasks.md"
+    proxima = "Planificar"
+    if tasks_file.is_file():
+        t_text = rsdd_check.read(tasks_file)
+        m_pend = re.search(r"^\s*-\s*\[\s\]\s+(T\d+)\b", t_text, re.MULTILINE)
+        if m_pend:
+            proxima = f"Completar {m_pend.group(1)}"
+        elif re.search(r"^\s*-\s*\[[xX]\]\s+T\d+\b", t_text, re.MULTILINE):
+            proxima = "Cerrar y archivar"
+
+    return f"| {change_dir.name} | {nivel} | {dominios} | {autor} | {estado} | {proxima} |"
+
+
+def sync_state(spec_dir: Path, *, check_only: bool = False) -> dict[str, object]:
+    """Reconstruye determinísticamente '## 1. Cambios activos' en STATE.md preservando ## 2..## 6."""
+    state_file = spec_dir / "STATE.md"
+    if not state_file.is_file():
+        raise FileNotFoundError(f"No existe {state_file}")
+
+    original_text = rsdd_check.read(state_file)
+    today = date.today().isoformat()
+
+    changes_dir = spec_dir / "changes"
+    active_dirs = (
+        sorted(
+            p
+            for p in changes_dir.iterdir()
+            if p.is_dir() and not p.name.startswith((".", "_")) and (p / "proposal.md").is_file()
+        )
+        if changes_dir.is_dir()
+        else []
+    )
+    archive_dir = spec_dir / "archive"
+    archived_dirs = (
+        sorted(p for p in archive_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+        if archive_dir.is_dir()
+        else []
+    )
+
+    table_lines = [
+        "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |",
+        "|---|---|---|---|---|---|",
+    ]
+    if active_dirs:
+        table_lines.extend(_collect_active_change_row(d) for d in active_dirs)
+    else:
+        table_lines.append("| — | — | — | — | — | Ninguno |")
+
+    archived_names = [d.name for d in archived_dirs]
+    if archived_names:
+        archived_str = ", ".join(f"`{name}`" for name in archived_names)
+        summary_line = (
+            f"Cambios archivados: {archived_str}."
+            if active_dirs
+            else f"No hay cambios activos. Los cambios {archived_str} están archivados."
+        )
+    else:
+        summary_line = "" if active_dirs else "No hay cambios activos ni archivados."
+
+    new_sec1_body = "\n" + "\n".join(table_lines) + "\n"
+    if summary_line:
+        new_sec1_body += "\n" + summary_line + "\n"
+
+    updated_text = original_text
+    sec_m = re.search(
+        r"(^##\s+1\.\s+Cambios activos[^\n]*\n)(.*?)(?=^##\s|\Z)",
+        updated_text,
+        re.MULTILINE | re.DOTALL,
+    )
+    if sec_m:
+        trailing_nl = "\n" if sec_m.end(2) < len(updated_text) else ""
+        updated_text = updated_text[: sec_m.start(2)] + new_sec1_body + trailing_nl + updated_text[sec_m.end(2) :]
+
+    if archived_names:
+        latest_arch = archived_names[-1]
+        sync_m = re.search(r"Última sincronización de specs:[^\n]*", updated_text)
+        if sync_m and latest_arch not in sync_m.group(0):
+            updated_text = re.sub(
+                r"Última sincronización de specs:[^\n]*",
+                f"Última sincronización de specs: {today} ({latest_arch})",
+                updated_text,
+                count=1,
+            )
+
+    changed = updated_text.replace("\r\n", "\n").strip() != original_text.replace("\r\n", "\n").strip()
+    if not check_only and changed:
+        updated_text = re.sub(
+            r"Última actualización:[^\n]*",
+            f"Última actualización: {today} por rsdd state sync",
+            updated_text,
+            count=1,
+        )
+        state_file.write_text(updated_text, encoding="utf-8")
+
+    return {
+        "in_sync": (not changed) if check_only else True,
+        "changed": changed,
+        "active_changes": [d.name for d in active_dirs],
+        "archived_changes": archived_names,
+    }
+
+
 def archive_change(
     spec_dir: Path,
     change_id: str,
@@ -640,6 +756,7 @@ def archive_change(
             state_text,
         )
         state_file.write_text(state_text, encoding="utf-8")
+        sync_state(spec_dir, check_only=False)
 
     return {
         "dry_run": False,

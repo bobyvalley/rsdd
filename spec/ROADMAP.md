@@ -63,6 +63,30 @@
 - Cambios incluidos:
   - [x] `010-estabilizacion-v100` (Nivel 2)
 
+## Fase 6: `v1.1.0` — Concurrencia multi-PR y sincronización determinista de `STATE.md`
+
+- Objetivo verificable: `rsdd state sync [--check]` reconstruyendo `## 1. Cambios activos`
+  sin conflictos de merge y detección de colisiones de deltas entre cambios
+  activos simultáneos en `rsdd_check.py`.
+- Estado: DONE
+- Dependencias: Fase 5 completada.
+- Cambios incluidos:
+  - [x] `011-concurrencia-state-y-deltas` (Nivel 2)
+
+## Fase 7: `v1.2.0` — Métricas ejecutables de verificación (`VER-R07`)
+
+- Objetivo verificable: comando `rsdd metrics [--json] [--out]` calculando
+  tamaño medio, tasa de reescalado, cobertura y hallazgos desde `/spec`.
+- Estado: PENDING
+- Dependencias: Fase 6 completada.
+
+## Fase 8: `v1.3.0` — Adopción sin fricción y ecosistema
+
+- Objetivo verificable: ejemplo ejecutable con código y tests reales,
+  publicación de `rsdd-cli` en PyPI, `docs/en/` completo y adaptadores ligeros.
+- Estado: PENDING
+- Dependencias: Fase 7 completada.
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

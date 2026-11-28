@@ -476,6 +476,58 @@ class RsddCheckTests(unittest.TestCase):
                 report.warnings,
             )
 
+    def test_concurrent_active_changes_added_collision_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            for cid in ("001-a", "002-b"):
+                ch = spec_dir / "changes" / cid
+                (ch / "specs" / "auth").mkdir(parents=True)
+                (ch / "proposal.md").write_text(
+                    VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda"),
+                    encoding="utf-8",
+                )
+                (ch / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+                (ch / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+                (ch / "tasks.md").write_text(
+                    "# TASKS\n\n- [ ] T01 Añadir\n      Cubre: [AUTH-R09]\n      Verificación: test\n",
+                    encoding="utf-8",
+                )
+                (ch / "specs" / "auth" / "spec.md").write_text(
+                    "# DELTA\n\n## ADDED\n### [AUTH-R09] Nuevo\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                    encoding="utf-8",
+                )
+            report = run_check(spec_dir, root)
+            self.assertTrue(
+                any("Colisión concurrente ADDED" in e for e in report.errors),
+                report.errors,
+            )
+
+    def test_concurrent_active_changes_modified_overlap_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            for cid in ("001-a", "002-b"):
+                ch = spec_dir / "changes" / cid
+                (ch / "specs" / "auth").mkdir(parents=True)
+                (ch / "proposal.md").write_text(
+                    VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda"),
+                    encoding="utf-8",
+                )
+                (ch / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+                (ch / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+                (ch / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+                (ch / "specs" / "auth" / "spec.md").write_text(
+                    "# DELTA\n\n## MODIFIED\n### [AUTH-R01] Login\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                    encoding="utf-8",
+                )
+            report = run_check(spec_dir, root)
+            self.assertEqual(report.errors, [], report.errors)
+            self.assertTrue(
+                any("Solapamiento concurrente" in w for w in report.warnings),
+                report.warnings,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

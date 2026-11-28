@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-11-28 por rsdd change archive
-Última sincronización de specs: 2026-11-28 (010-estabilizacion-v100)
+Última actualización: 2026-11-28 por rsdd state sync
+Última sincronización de specs: 2026-11-28 (011-concurrencia-state-y-deltas)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): v1.0.0 — Estable (Fases 1 a 5 completadas)
+Fase actual (ROADMAP): Fase 6 completada (`v1.1.0`) — Siguiente: Fase 7 (`v1.2.0` Métricas)
 
 ## 1. Cambios activos
 
@@ -11,15 +11,11 @@ Fase actual (ROADMAP): v1.0.0 — Estable (Fases 1 a 5 completadas)
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`,
-`001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`,
-`003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`,
-`005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`,
-`007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`,
-`009-cierre-atomico-y-bugs-motor` y `010-estabilizacion-v100` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-11-28: archivado cambio `011-concurrencia-state-y-deltas` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `010-estabilizacion-v100` vía `rsdd change archive`.
 - 2026-11-26: fundación (`v0.1.0`), evidencia ejecutable (`v0.2.0`), licencia
   MIT (`v0.2.1`) y capas opcionales + contratos (`v0.3.0`).
@@ -30,8 +26,8 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`,
 
 ## 3. Siguiente acción prevista
 
-- Rama `1.x` estable (`v1.0.0`): mantener compatibilidad hacia atrás con
-  artefactos `0.6.x` y atender mejoras incrementales mediante cambios R-SDD.
+- **Fase 7 (`spec/ROADMAP.md`)**: implementar `v1.2.0` (`rsdd metrics` según
+  `VER-R07`) manteniendo 100% compatibilidad con la rama `1.x`.
 
 ## 4. Bloqueos abiertos (BLOCKED)
 

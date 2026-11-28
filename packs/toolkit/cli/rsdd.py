@@ -510,6 +510,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="Resumen rápido del estado de /spec")
     p_status.add_argument("--spec-dir", default="spec")
 
+    p_state = sub.add_parser("state", help="Gestiona el índice spec/STATE.md")
+    sub_state = p_state.add_subparsers(dest="state_cmd", required=True)
+    p_state_sync = sub_state.add_parser("sync", help="Reconstruye ## 1. Cambios activos desde changes/ y archive/")
+    p_state_sync.add_argument("--spec-dir", default="spec")
+    p_state_sync.add_argument("--check", action="store_true", help="Comprueba sin escribir (exit 1 si está desfasado)")
+    p_state_sync.add_argument("--json", action="store_true", help="Salida en formato JSON")
+
     return parser
 
 
@@ -651,6 +658,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "status":
         print(format_status(Path(args.spec_dir).resolve()))
         return 0
+
+    if args.command == "state":
+        import rsdd_engine  # noqa: E402
+
+        spec_dir = Path(args.spec_dir).resolve()
+        if args.state_cmd == "sync":
+            try:
+                res = rsdd_engine.sync_state(spec_dir, check_only=args.check)
+            except FileNotFoundError as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, ensure_ascii=False, indent=2))
+            elif args.check:
+                if res["in_sync"]:
+                    print("STATE.md sincronizado con spec/changes/ y spec/archive/.")
+                else:
+                    print("ERROR: STATE.md desfasado; ejecuta 'rsdd state sync'.", file=sys.stderr)
+            else:
+                print(
+                    f"STATE.md sincronizado (activos: {len(res['active_changes'])}, archivados: {len(res['archived_changes'])})."
+                )
+            return 0 if (not args.check or res["in_sync"]) else 1
 
     return 1
 

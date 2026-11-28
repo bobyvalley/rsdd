@@ -364,6 +364,14 @@ class RsddEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             spec_dir = _setup_change_repo(root)
+            ch2 = spec_dir / "changes" / "002-otro-cambio"
+            (ch2 / "specs" / "core").mkdir(parents=True)
+            (ch2 / "specs" / "core" / "spec.md").write_text("# DELTA\n", encoding="utf-8")
+            (ch2 / "proposal.md").write_text(
+                "# PROPOSAL — 002-otro-cambio\nAutor: agente | Fecha: 2026-11-28 | Estado: DRAFT\n\n"
+                "| A. Alcance | 1 | d |\n| E. Exposición | 1 | u |\n| **Total y nivel** | **3 → Nivel 1** | No |\n",
+                encoding="utf-8",
+            )
             (spec_dir / "STATE.md").write_text(
                 "# STATE\n\n"
                 "Última actualización: 2026-11-27\n"
@@ -372,7 +380,7 @@ class RsddEngineTests(unittest.TestCase):
                 "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
                 "|---|---|---|---|---|---|\n"
                 "| 001-auth-hardening | N2 | auth | agente | IN_PROGRESS | Cerrar |\n"
-                "| 002-otro-cambio | N1 | core | agente | DRAFT | Diseñar |\n",
+                "| 002-otro-cambio | N1 | core | agente | DRAFT | Planificar |\n",
                 encoding="utf-8",
             )
             rsdd_engine.build_evidence(
@@ -391,7 +399,7 @@ class RsddEngineTests(unittest.TestCase):
             rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
             state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
             self.assertNotIn("| 001-auth-hardening |", state_text)
-            self.assertIn("| 002-otro-cambio | N1 | core | agente | DRAFT | Diseñar |", state_text)
+            self.assertIn("| 002-otro-cambio | N1 | core | agente | DRAFT | Planificar |", state_text)
             self.assertNotIn("| — | — | — | — | — | Ninguno |", state_text)
 
     def test_clean_modified_block_strips_multiline_motivo(self) -> None:
@@ -512,6 +520,78 @@ class RsddEngineTests(unittest.TestCase):
             state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
             self.assertIn("archivado cambio `001-auth-hardening` vía `rsdd change archive`", state_text)
             self.assertIn("- 2026-11-27: inicialización.", state_text)
+
+    def test_sync_state_regenerates_active_table_and_preserves_human_sections(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ch2 = spec_dir / "changes" / "002-billing"
+            (ch2 / "specs" / "billing").mkdir(parents=True)
+            (ch2 / "proposal.md").write_text(
+                "# PROPOSAL — 002-billing\nAutor: Ana | Fecha: 2026-11-28 | Estado: DRAFT\n\n"
+                "| A. Alcance | 1 | d |\n| E. Exposición | 1 | u |\n| **Total y nivel** | **3 → Nivel 1** | No |\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "archive" / "000-init").mkdir(parents=True)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n| ID cambio |\n|---|\n| — |\n\n"
+                "## 2. Última acción relevante\n\n- Nota humana que debe sobrevivir.\n\n"
+                "## 4. Bloqueos abiertos (BLOCKED)\n\n- Bloqueo manual.\n",
+                encoding="utf-8",
+            )
+            chk1 = rsdd_engine.sync_state(spec_dir, check_only=True)
+            self.assertFalse(chk1["in_sync"])
+
+            res = rsdd_engine.sync_state(spec_dir, check_only=False)
+            self.assertTrue(res["in_sync"])
+            self.assertTrue(res["changed"])
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("| 001-auth-hardening |", state_text)
+            self.assertIn("| 002-billing |", state_text)
+            self.assertIn("`000-init`", state_text)
+            self.assertIn("- Nota humana que debe sobrevivir.", state_text)
+            self.assertIn("- Bloqueo manual.", state_text)
+
+            chk2 = rsdd_engine.sync_state(spec_dir, check_only=True)
+            self.assertTrue(chk2["in_sync"])
+
+    def test_archive_change_syncs_state_even_when_pr_never_edited_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| — | — | — | — | — | Ninguno |\n\n"
+                "## 2. Última acción relevante\n\n- 2026-11-27: inicio.\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("| — | — | — | — | — | Ninguno |", state_text)
+            self.assertIn("`001-auth-hardening`", state_text)
+            self.assertIn("archivado cambio `001-auth-hardening`", state_text)
+            self.assertTrue(rsdd_engine.sync_state(spec_dir, check_only=True)["in_sync"])
 
     def test_export_filters_placeholder_constitution_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -696,6 +776,78 @@ class RsddEngineTests(unittest.TestCase):
             state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
             self.assertIn("archivado cambio `001-auth-hardening` vía `rsdd change archive`", state_text)
             self.assertIn("- 2026-11-27: inicialización.", state_text)
+
+    def test_sync_state_regenerates_active_table_and_preserves_human_sections(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ch2 = spec_dir / "changes" / "002-billing"
+            (ch2 / "specs" / "billing").mkdir(parents=True)
+            (ch2 / "proposal.md").write_text(
+                "# PROPOSAL — 002-billing\nAutor: Ana | Fecha: 2026-11-28 | Estado: DRAFT\n\n"
+                "| A. Alcance | 1 | d |\n| E. Exposición | 1 | u |\n| **Total y nivel** | **3 → Nivel 1** | No |\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "archive" / "000-init").mkdir(parents=True)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n| ID cambio |\n|---|\n| — |\n\n"
+                "## 2. Última acción relevante\n\n- Nota humana que debe sobrevivir.\n\n"
+                "## 4. Bloqueos abiertos (BLOCKED)\n\n- Bloqueo manual.\n",
+                encoding="utf-8",
+            )
+            chk1 = rsdd_engine.sync_state(spec_dir, check_only=True)
+            self.assertFalse(chk1["in_sync"])
+
+            res = rsdd_engine.sync_state(spec_dir, check_only=False)
+            self.assertTrue(res["in_sync"])
+            self.assertTrue(res["changed"])
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("| 001-auth-hardening |", state_text)
+            self.assertIn("| 002-billing |", state_text)
+            self.assertIn("`000-init`", state_text)
+            self.assertIn("- Nota humana que debe sobrevivir.", state_text)
+            self.assertIn("- Bloqueo manual.", state_text)
+
+            chk2 = rsdd_engine.sync_state(spec_dir, check_only=True)
+            self.assertTrue(chk2["in_sync"])
+
+    def test_archive_change_syncs_state_even_when_pr_never_edited_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\n"
+                "Última actualización: 2026-11-27\n"
+                "Última sincronización de specs: 2026-11-27 (000-init)\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| — | — | — | — | — | Ninguno |\n\n"
+                "## 2. Última acción relevante\n\n- 2026-11-27: inicio.\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            state_text = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("| — | — | — | — | — | Ninguno |", state_text)
+            self.assertIn("`001-auth-hardening`", state_text)
+            self.assertIn("archivado cambio `001-auth-hardening`", state_text)
+            self.assertTrue(rsdd_engine.sync_state(spec_dir, check_only=True)["in_sync"])
 
 
 if __name__ == "__main__":

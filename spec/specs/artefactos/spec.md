@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Artefactos
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-27 (cambio 005-studio-ingles-y-multirepo)
+Última sincronización: 2026-11-28 (cambio 011-concurrencia-state-y-deltas)
 
 ## 1. Propósito y fronteras
 
@@ -89,8 +89,10 @@ estado.
 ### [ART-R05] Estado persistente en `STATE.md`
 
 Descripción: `STATE.md` contiene la foto actual: cambios activos, última acción,
-siguiente acción, bloqueos, preguntas pendientes y deuda. Se actualiza cada
-sesión o hito.
+siguiente acción, bloqueos, preguntas pendientes y deuda. En trabajo secuencial
+se actualiza cada sesión o hito; en trabajo concurrente multi-PR actúa como
+índice reconstruible determinísticamente mediante `rsdd state sync` desde
+`spec/changes/` y `spec/archive/`, preservando intactas las secciones humanas.
 
 - Escenario: retomar tras una sesión
   - Given un agente nuevo sin contexto conversacional
@@ -101,6 +103,11 @@ sesión o hito.
   - Given varios cambios activos
   - When se actualiza `STATE.md`
   - Then actúa como índice ligero y el estado fino queda en cada `tasks.md`
+
+- Escenario: reconstrucción determinista del índice en modo concurrente
+  - Given varios PRs activos en `spec/changes/` que no editaron `STATE.md` manualmente
+  - When se ejecuta `rsdd state sync` (o `rsdd state sync --check` en CI)
+  - Then reconstruye `## 1. Cambios activos` y la lista de archivados preservando `## 2`–`## 6` sin conflictos de merge
 
 ### [ART-R06] Archivo y abandono
 
@@ -245,3 +252,4 @@ cerrar, el expediente de evidencia referencia la spec sincronizada.
 | 001-evidencia-ejecutable | 2026-11-26 | Evidencia obligatoria y frescura de specs |
 | 002-pulido-v021-y-licencia | 2026-11-26 | Ciclo DRAFT/APPROVED de evidencia y formato de sincronización |
 | 005-studio-ingles-y-multirepo | 2026-11-27 | Solo lectura de `spec/archive/` en herramientas y UI |
+| 011-concurrencia-state-y-deltas | 2026-11-28 | Fusión automática de deltas |
