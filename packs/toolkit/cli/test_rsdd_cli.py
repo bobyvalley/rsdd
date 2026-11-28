@@ -257,6 +257,45 @@ class RsddCliTests(unittest.TestCase):
             self.assertTrue(report_path.is_file())
             self.assertIn("# Métricas de verificación R-SDD", report_path.read_text(encoding="utf-8"))
 
+    def test_init_with_ide_adapters_and_no_overwrite_without_force(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rc1 = rsdd.main(
+                    [
+                        "init",
+                        "--target",
+                        str(target),
+                        "--profile",
+                        "standard",
+                        "--adapter",
+                        "claude",
+                        "--adapter",
+                        "cursor",
+                    ]
+                )
+            self.assertEqual(rc1, 0)
+            claude_file = target / "CLAUDE.md"
+            cursor_file = target / ".cursor" / "rules" / "rsdd.mdc"
+            copilot_file = target / ".github" / "copilot-instructions.md"
+            skill_file = target / ".agent" / "skills" / "rsdd" / "SKILL.md"
+            self.assertTrue(claude_file.is_file())
+            self.assertTrue(cursor_file.is_file())
+            self.assertFalse(copilot_file.exists())
+
+            claude_file.write_text("# CUSTOM CLAUDE\n", encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                rc2 = rsdd.main(["init", "--target", str(target), "--profile", "standard", "--adapter", "all"])
+            self.assertEqual(rc2, 0)
+            self.assertTrue(copilot_file.is_file())
+            self.assertTrue(skill_file.is_file())
+            self.assertEqual(claude_file.read_text(encoding="utf-8"), "# CUSTOM CLAUDE\n")
+
+            with redirect_stdout(io.StringIO()):
+                rc3 = rsdd.main(["init", "--target", str(target), "--profile", "standard", "--adapter", "claude", "--force"])
+            self.assertEqual(rc3, 0)
+            self.assertIn("Follow the canonical R-SDD protocol", claude_file.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

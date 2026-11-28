@@ -82,12 +82,28 @@
 - Cambios incluidos:
   - [x] `012-metricas-verificacion` (Nivel 2)
 
-## Fase 8: `v1.3.0` — Adopción sin fricción y ecosistema
+## Fase 8: `v1.3.0` — Integración lista para agentes/IDEs y alcance internacional
 
-- Objetivo verificable: ejemplo ejecutable con código y tests reales,
-  publicación de `rsdd-cli` en PyPI, `docs/en/` completo y adaptadores ligeros.
-- Estado: PENDING
+- Objetivo verificable: adaptadores ligeros copiables en `packs/toolkit/adapters/`
+  (`rsdd init --adapter`) y documentación en inglés completa (`docs/en/`).
+- Estado: DONE
 - Dependencias: Fase 7 completada.
+- Cambios incluidos:
+  - [x] `013-adaptadores-ide-y-docs-en` (Nivel 2)
+
+## Fase 9: `v1.4.0` — Calidad semántica y paquete de revisión independiente
+
+- Objetivo verificable: `rsdd lint` (heurísticas en specs y auditoría AST de
+  tests), `rsdd review check-scope` y `rsdd review pack` (`VER-R12`).
+- Estado: PENDING
+- Dependencias: Fase 8 completada.
+
+## Fase 10: `v1.5.0` — Ejemplo ejecutable con código/tests y publicación PyPI
+
+- Objetivo verificable: ejemplo ejecutable con código + tests reales pasando en
+  CI y publicación automatizada de `rsdd-cli` en PyPI.
+- Estado: PENDING
+- Dependencias: Fase 9 completada.
 
 ## Reglas
 

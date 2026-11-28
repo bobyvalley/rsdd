@@ -47,7 +47,15 @@ def get_version() -> str:
 REPO_ROOT = _resolve_repo_root()
 TEMPLATES_DIR = REPO_ROOT / "templates"
 DELIVERY_TEMPLATES_DIR = REPO_ROOT / "packs" / "delivery" / "templates"
+ADAPTERS_DIR = REPO_ROOT / "packs" / "toolkit" / "adapters"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
+
+ADAPTER_SPECS: dict[str, tuple[str, str]] = {
+    "claude": ("claude/CLAUDE.md", "CLAUDE.md"),
+    "cursor": ("cursor/rsdd.mdc", ".cursor/rules/rsdd.mdc"),
+    "copilot": ("copilot/copilot-instructions.md", ".github/copilot-instructions.md"),
+    "antigravity": ("antigravity/SKILL.md", ".agent/skills/rsdd/SKILL.md"),
+}
 
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
@@ -118,6 +126,7 @@ def init_project(
     profile: str = "standard",
     packs: list[str] | None = None,
     force: bool = False,
+    adapters: list[str] | None = None,
 ) -> int:
     """Inicializa una estructura R-SDD en target con el perfil y packs dados."""
     if profile not in ("minimal", "standard", "full"):
@@ -198,6 +207,25 @@ def init_project(
             force,
             "spec/product/epics/README.md",
         )
+
+    if adapters:
+        if not ADAPTERS_DIR.is_dir():
+            print(f"ERROR: no existe {ADAPTERS_DIR}", file=sys.stderr)
+            return 1
+        selected: list[str] = []
+        for entry in adapters:
+            if entry == "all":
+                for k in ADAPTER_SPECS:
+                    if k not in selected:
+                        selected.append(k)
+            elif entry not in ADAPTER_SPECS:
+                print(f"ERROR: adaptador desconocido '{entry}'", file=sys.stderr)
+                return 1
+            elif entry not in selected:
+                selected.append(entry)
+        for name in selected:
+            rel_src, rel_dst = ADAPTER_SPECS[name]
+            _copy_if_needed(ADAPTERS_DIR / rel_src, target_root / rel_dst, force, rel_dst)
 
     return 0
 
@@ -447,6 +475,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--target", default=".", help="Directorio destino")
     p_init.add_argument("--profile", choices=["minimal", "standard", "full"], default="standard")
     p_init.add_argument("--pack", action="append", choices=["delivery"], help="Packs opcionales a copiar")
+    p_init.add_argument(
+        "--adapter",
+        action="append",
+        choices=["claude", "cursor", "copilot", "antigravity", "all"],
+        help="Adaptadores ligeros de IDE/agente a instalar",
+    )
     p_init.add_argument("--force", action="store_true", help="Sobrescribir archivos existentes")
 
     p_check = sub.add_parser("check", help="Ejecuta el validador determinista")
@@ -530,7 +564,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "init":
-        return init_project(Path(args.target), args.profile, args.pack, args.force)
+        return init_project(
+            Path(args.target),
+            args.profile,
+            args.pack,
+            args.force,
+            adapters=args.adapter,
+        )
 
     if args.command == "check":
         check_argv = ["--spec-dir", args.spec_dir, "--root", args.root]

@@ -1,8 +1,8 @@
 # R-SDD Documentation (English)
 
 > **Canonical notice (`ADR-0002`)**: Spanish (`/spec`) is the canonical
-> normative source of R-SDD. This English guide covers `v1.0.0` (core model);
-> if any discrepancy arises, the Spanish specification in [`/spec`](../../spec/)
+> normative source of R-SDD. This English guide covers `v1.3.0`; if any
+> discrepancy arises, the Spanish specification in [`/spec`](../../spec/)
 > prevails.
 
 ## Guides
@@ -17,5 +17,10 @@
 4. [`04-layers-toolkit-and-adoption.md`](04-layers-toolkit-and-adoption.md) —
    Optional capability packs (`Delivery`, `Toolkit`, `Studio`), external
    `Runtime` conformance, multi-repo contracts, and incremental adoption.
+5. [`05-brownfield-and-migration.md`](05-brownfield-and-migration.md) —
+   Incremental 5-step brownfield adoption and `0.x → 1.x` migration guide.
+6. [`06-concurrency-metrics-and-ide-adapters.md`](06-concurrency-metrics-and-ide-adapters.md) —
+   Multi-PR concurrency (`state sync`), `VER-R07` metrics (`rsdd metrics`), and
+   lightweight IDE/agent adapters (`--adapter`).
 
 Back to [`README.en.md`](../../README.en.md) | [Versión en español](../../README.md).

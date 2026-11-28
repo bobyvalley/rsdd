@@ -10,6 +10,22 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.3.0] — 2026-11-28
+
+### Añadido
+
+- **Adaptadores ligeros por IDE/agente (`AGT-R08`)**: nuevo directorio
+  `packs/toolkit/adapters/` (`claude`, `cursor`, `copilot`, `antigravity`),
+  soporte `rsdd init --adapter <nombre|all>` en `rsdd.py` y empaquetado de datos
+  en `pyproject.toml`.
+- **Documentación internacional completa (`docs/en/`)**: nuevas guías
+  `docs/en/05-brownfield-and-migration.md` y
+  `docs/en/06-concurrency-metrics-and-ide-adapters.md`, más actualización de
+  `docs/en/README.md` y `README.en.md`.
+- Actualización de `spec/ROADMAP.md` (Fase 8 `DONE`, Fases 9 y 10 planificadas)
+  y `packs/toolkit/README.md`.
+- Nuevo test unitario en `packs/toolkit/cli/test_rsdd_cli.py`.
+
 ## [1.2.0] — 2026-11-28
 
 ### Añadido

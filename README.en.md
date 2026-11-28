@@ -15,8 +15,8 @@ a data migration or public contract does.
 The specification is the primary artifact. Code is derived from it and verified
 against it. State lives in versioned files inside the repository, not in chat.
 
-Status: `v1.2.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
-engine, multi-PR concurrency, metrics, and zero-dependency packaged CLI).
+Status: `v1.3.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
+engine, multi-PR concurrency, metrics, IDE adapters, and zero-dependency CLI).
 
 > **Start in 5 minutes**: you only need 4 Markdown files in `/spec`
 > (`CONSTITUTION.md`, `PROJECT.md`, `STATE.md`, and one living spec). Everything
@@ -96,7 +96,7 @@ Linux/macOS (bash):
 Or using the optional zero-dependency CLI (`packs/toolkit/`):
 
 ```bash
-python packs/toolkit/cli/rsdd.py init --target /path/to/your-project --profile full --pack delivery
+python packs/toolkit/cli/rsdd.py init --target /path/to/your-project --profile full --pack delivery --adapter all
 ```
 
 ### Validate structure & links
@@ -122,6 +122,8 @@ python packs/studio/server.py --spec-dir spec
 | [`docs/en/02-risk-levels-and-lifecycle.md`](docs/en/02-risk-levels-and-lifecycle.md) | `/spec` artifacts, A–E risk scaling, and 9-step lifecycle |
 | [`docs/en/03-verification-evidence-and-agents.md`](docs/en/03-verification-evidence-and-agents.md) | 3-layer verification, `evidence.md`, and agent protocol |
 | [`docs/en/04-layers-toolkit-and-adoption.md`](docs/en/04-layers-toolkit-and-adoption.md) | Capability matrix (`Core`, `Delivery`, `Toolkit`, `Studio`, `Runtime`) and adoption |
+| [`docs/en/05-brownfield-and-migration.md`](docs/en/05-brownfield-and-migration.md) | Incremental brownfield adoption and `0.x → 1.x` migration |
+| [`docs/en/06-concurrency-metrics-and-ide-adapters.md`](docs/en/06-concurrency-metrics-and-ide-adapters.md) | Multi-PR concurrency, `rsdd metrics`, and IDE/agent adapters |
 
 ---
 

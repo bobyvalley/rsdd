@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
 Última actualización: 2026-11-28 por rsdd state sync
-Última sincronización de specs: 2026-11-28 (012-metricas-verificacion)
+Última sincronización de specs: 2026-11-28 (013-adaptadores-ide-y-docs-en)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 7 completada (`v1.2.0`) — Siguiente: Fase 8 (`v1.3.0` Adopción)
+Fase actual (ROADMAP): Fase 8 completada (`v1.3.0`) — Siguiente: Fase 9 (`v1.4.0` Calidad semántica y revisión)
 
 ## 1. Cambios activos
 
@@ -11,10 +11,11 @@ Fase actual (ROADMAP): Fase 7 completada (`v1.2.0`) — Siguiente: Fase 8 (`v1.3
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-11-28: archivado cambio `013-adaptadores-ide-y-docs-en` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `012-metricas-verificacion` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `011-concurrencia-state-y-deltas` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `010-estabilizacion-v100` vía `rsdd change archive`.
@@ -27,8 +28,9 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecuta
 
 ## 3. Siguiente acción prevista
 
-- **Fase 8 (`spec/ROADMAP.md`)**: preparar `v1.3.0` (ejemplo ejecutable con
-  código y tests reales, publicación en PyPI, `docs/en/` completo y adaptadores).
+- **Fase 9 (`spec/ROADMAP.md`)**: implementar `v1.4.0` (`rsdd lint`,
+  `rsdd review check-scope` y `rsdd review pack`) para reforzar el suelo
+  determinista y la Capa 3.
 
 ## 4. Bloqueos abiertos (BLOCKED)
 

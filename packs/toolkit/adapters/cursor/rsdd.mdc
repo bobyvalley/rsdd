@@ -1,0 +1,13 @@
+---
+description: "R-SDD (Risk-Scaled Spec-Driven Development) workflow and guardrails"
+alwaysApply: true
+---
+
+# R-SDD Rules
+
+- Follow `AGENTS.md`, `spec/CONSTITUTION.md`, and `spec/STATE.md` as the project source of truth.
+- Load minimum context only: read only the living specs (`spec/specs/<domain>/spec.md`) affected by the current task.
+- Scale ceremony by risk (axes A–E, Levels 0–3; `B=2` or `E=2` forces at least Level 2).
+- Never design or implement with open questions (`NEEDS_CONTEXT`), and never write production code in Level 2+ before `proposal.md` is `APPROVED`.
+- Never alter `spec/specs/` or acceptance tests to make a check pass; mark `BLOCKED` if a contradiction exists.
+- Before reporting `DONE`, run deterministic gates (`rsdd_check.py --strict --check-links`), update `evidence.md` (Level 2+), and merge deltas via `rsdd change archive <id>`.

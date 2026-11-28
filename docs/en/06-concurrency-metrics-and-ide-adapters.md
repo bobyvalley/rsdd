@@ -1,0 +1,55 @@
+# 06 — Multi-PR Concurrency, Metrics & IDE Adapters
+
+> **Canonical notice (`ADR-0002`)**: Spanish (`/spec`) is the canonical
+> normative source. This guide documents capabilities introduced in `v1.1.0`–`v1.3.0`.
+
+---
+
+## 1. Multi-PR Concurrency (`v1.1.0`)
+
+In teams opening parallel PRs, editing `spec/STATE.md` manually causes constant
+merge conflicts:
+
+- **Zero-conflict PR workflow**: each PR works strictly inside `spec/changes/<id>/`
+  without touching `spec/STATE.md`.
+- **Cross-PR delta collision detection**: `scripts/rsdd_check.py` reports
+  `ERROR` if two active changes declare `ADDED` for the same `DOM-RXX`, and
+  `WARN` if both declare `MODIFIED` or `REMOVED` on the same requirement.
+- **Deterministic state reconstruction**:
+  ```bash
+  rsdd state sync --spec-dir spec          # rebuilds ## 1. Cambios activos, preserves ## 2..## 6
+  rsdd state sync --spec-dir spec --check  # CI gate (exit 1 if out of sync)
+  ```
+  `rsdd change archive` also invokes `sync_state` automatically.
+
+---
+
+## 2. Executable Verification Metrics (`v1.2.0`)
+
+Read-only extraction of `VER-R07` health indicators from `/spec`:
+
+```bash
+rsdd metrics --spec-dir spec
+rsdd metrics --spec-dir spec --json --out metrics.json
+```
+
+Reports living domains, requirement counts, active/archived changes, average/max
+`tasks.md` size (flagging `>15` tasks per `ART-NF03`), rescaling rate,
+traceability gaps, review findings (`fixed`/`accepted`/`rejected`), and open
+debt items.
+
+---
+
+## 3. Ready-to-Use IDE & Agent Adapters (`v1.3.0`)
+
+Lightweight, copyable adapters live in [`packs/toolkit/adapters/`](../../packs/toolkit/adapters/README.md)
+and delegate directly to `AGENTS.md` and `/spec` without duplicating rules
+(`AGT-NF02`):
+
+```bash
+rsdd init --target . --profile standard --adapter claude --adapter cursor
+# or install all (claude, cursor, copilot, antigravity):
+rsdd init --target . --profile standard --adapter all
+```
+
+Existing adapter files are preserved unless `--force` is passed.

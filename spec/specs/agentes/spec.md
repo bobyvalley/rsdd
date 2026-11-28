@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Agentes
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-26 (cambio 001-evidencia-ejecutable)
+Última sincronización: 2026-11-28 (cambio 013-adaptadores-ide-y-docs-en)
 
 ## 1. Propósito y fronteras
 
@@ -155,6 +155,28 @@ antes de continuar.
   - When se detecta
   - Then se actualiza la evidencia, se corrige el plan y se informa del impacto
 
+### [AGT-R08] Adaptadores ligeros por IDE/agente sin acoplar Core
+
+Descripción: el pack opcional `Toolkit` provee adaptadores ligeros y copiables
+(`packs/toolkit/adapters/`) para distintos entornos de agentes e IDEs, que
+apuntan a `AGENTS.md`, `spec/CONSTITUTION.md` y `spec/STATE.md` sin duplicar la
+normativa de `/spec`.
+
+- Escenario: instalación opcional mediante CLI
+  - Given un proyecto nuevo o existente
+  - When se ejecuta `rsdd init --adapter <nombre|all>`
+  - Then copia los adaptadores seleccionados en las rutas esperadas sin modificar `Core`
+
+- Escenario: degradación limpia
+  - Given un proyecto que elimina los adaptadores de IDE
+  - When un agente o humano trabaja sobre el repositorio
+  - Then `/spec` y `AGENTS.md` siguen siendo suficientes y autosuficientes
+
+- Escenario: protección de personalizaciones locales
+  - Given un archivo de adaptador ya existente en el proyecto
+  - When se ejecuta `rsdd init --adapter ...` sin `--force`
+  - Then omite la sobrescritura y preserva el archivo existente
+
 ## 3. Invariantes
 
 - [INV-01] Ningún agente aprueba su propio trabajo.
@@ -191,3 +213,4 @@ antes de continuar.
 |---|---|---|
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del protocolo de agentes |
 | 001-evidencia-ejecutable | 2026-11-26 | Supuestos del agente con evidencia |
+| 013-adaptadores-ide-y-docs-en | 2026-11-28 | Fusión automática de deltas |

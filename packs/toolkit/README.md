@@ -28,7 +28,7 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | Comando | Propósito |
 |---|---|
 | `rsdd --version` | Muestra la versión vigente de R-SDD |
-| `python packs/toolkit/cli/rsdd.py init [--target .] [--profile standard] [--pack delivery]` | Inicializa `/spec`, `AGENTS.md` y opcionalmente `packs/delivery/` |
+| `python packs/toolkit/cli/rsdd.py init [--target .] [--profile standard] [--pack delivery] [--adapter all]` | Inicializa `/spec`, `AGENTS.md`, packs y adaptadores ligeros de IDE/agente |
 | `python packs/toolkit/cli/rsdd.py check [--strict] [--check-links]` | Ejecuta el validador determinista `rsdd_check.py` |
 | `python packs/toolkit/cli/rsdd.py classify --a 1 --b 2 --c 0 --d 0 --e 0` | Calcula suma, nivel, override `B=2`/`E=2` y tabla Markdown (soporta `--interactive`) |
 | `python packs/toolkit/cli/rsdd.py change new <slug> [--level 2] [--domains auth,pagos]` | Crea `spec/changes/NNN-slug/` autonumerado con plantillas del nivel |
@@ -47,7 +47,12 @@ Tests unitarios del CLI:
 python -m unittest discover -s packs/toolkit/cli -p "test_*.py" -v
 ```
 
-## 3. GitHub Composite Action (`action/`)
+## 3. Adaptadores ligeros por IDE/agente (`adapters/`)
+
+Plantillas mínimas y copiables para Claude Code, Cursor, GitHub Copilot y
+Antigravity sin duplicar `/spec` (`AGT-R08`). Detalle en [`adapters/README.md`](adapters/README.md).
+
+## 4. GitHub Composite Action (`action/`)
 
 Acción reutilizable sin Node.js ni Docker para ejecutar `rsdd_check.py` en CI.
 Documentación y ejemplos en [`action/README.md`](action/README.md).
