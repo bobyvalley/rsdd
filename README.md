@@ -23,8 +23,8 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.1.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
-determinista, concurrencia multi-PR y CLI empaquetable sin dependencias). La
+Estado: `v1.2.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+determinista, concurrencia multi-PR, métricas y CLI empaquetable). La
 metodología evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como
 cambios R-SDD.
 

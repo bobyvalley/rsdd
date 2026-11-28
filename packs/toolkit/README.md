@@ -39,6 +39,7 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | `python packs/toolkit/cli/rsdd.py conformance --change <NNN-slug>` | Certifica conformidad `Runtime-Compliant` del cambio |
 | `python packs/toolkit/cli/rsdd.py status` | Muestra un resumen rápido de `STATE.md`, specs vivas y cambios activos |
 | `python packs/toolkit/cli/rsdd.py state sync [--check] [--json]` | Reconstruye `## 1. Cambios activos` en `STATE.md` desde `changes/` y `archive/` |
+| `python packs/toolkit/cli/rsdd.py metrics [--json] [--out reporte.md]` | Calcula métricas de verificación (`VER-R07`) en modo solo lectura |
 
 Tests unitarios del CLI:
 

@@ -517,6 +517,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_state_sync.add_argument("--check", action="store_true", help="Comprueba sin escribir (exit 1 si está desfasado)")
     p_state_sync.add_argument("--json", action="store_true", help="Salida en formato JSON")
 
+    p_metrics = sub.add_parser("metrics", help="Calcula métricas de verificación (VER-R07) en solo lectura")
+    p_metrics.add_argument("--spec-dir", default="spec")
+    p_metrics.add_argument("--json", action="store_true", help="Salida en formato JSON")
+    p_metrics.add_argument("--out", default="", help="Ruta opcional para guardar el reporte")
+
     return parser
 
 
@@ -681,6 +686,28 @@ def main(argv: list[str] | None = None) -> int:
                     f"STATE.md sincronizado (activos: {len(res['active_changes'])}, archivados: {len(res['archived_changes'])})."
                 )
             return 0 if (not args.check or res["in_sync"]) else 1
+
+    if args.command == "metrics":
+        import rsdd_engine  # noqa: E402
+
+        spec_dir = Path(args.spec_dir).resolve()
+        if not spec_dir.is_dir():
+            print(f"ERROR: no existe {spec_dir}", file=sys.stderr)
+            return 1
+        metrics = rsdd_engine.compute_metrics(spec_dir)
+        output_text = (
+            json.dumps(metrics, ensure_ascii=False, indent=2)
+            if args.json
+            else rsdd_engine.format_metrics_markdown(metrics)
+        )
+        if args.out:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(output_text.rstrip() + "\n", encoding="utf-8")
+            print(f"Reporte de métricas guardado en: {args.out}")
+        else:
+            print(output_text)
+        return 0
 
     return 1
 

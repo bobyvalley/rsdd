@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-28 (cambio 011-concurrencia-state-y-deltas)
+Última sincronización: 2026-11-28 (cambio 012-metricas-verificacion)
 
 ## 1. Propósito y fronteras
 
@@ -119,13 +119,20 @@ escribir un postmortem breve y actualizar `STATE.md`.
 ### [VER-R07] Métricas de verificación
 
 Descripción: el método define métricas útiles para detectar problemas:
-escenarios sin test, tareas sin verificación, reaperturas por regresión, tiempo
-de reconciliación y tamaño de cambios.
+escenarios sin test, tareas sin verificación, reaperturas por regresión, tasa
+de reescalado, tamaño de cambios (alerta `>15` tareas según `ART-NF03`) y
+distribución de hallazgos. El Toolkit provee `rsdd metrics` (solo lectura sobre
+`/spec`, salida Markdown o `--json`) para calcularlas de forma reproducible.
 
 - Escenario: métricas disponibles
   - Given un proyecto con varios cambios cerrados
   - When se revisan las métricas
   - Then se pueden identificar escenarios sin test y cambios demasiado grandes
+
+- Escenario: cálculo determinista mediante `rsdd metrics`
+  - Given `/spec` con specs vivas, cambios activos/archivados y expedientes `evidence.md`
+  - When se ejecuta `rsdd metrics [--spec-dir spec] [--json] [--out reporte.md]`
+  - Then calcula tamaño medio/máximo, tasa de reescalado, cobertura de matriz/verificación, hallazgos y alertas accionables sin modificar `/spec`
 
 - Escenario: métricas como burocracia
   - Given un equipo que recopila métricas sin accionar
@@ -314,3 +321,4 @@ ejecutable de conformidad en `contracts/conformance/`.
 | 009-cierre-atomico-y-bugs-motor | 2026-11-27 | Fusión automática de deltas |
 | 010-estabilizacion-v100 | 2026-11-28 | Fusión automática de deltas |
 | 011-concurrencia-state-y-deltas | 2026-11-28 | Fusión automática de deltas |
+| 012-metricas-verificacion | 2026-11-28 | Fusión automática de deltas |

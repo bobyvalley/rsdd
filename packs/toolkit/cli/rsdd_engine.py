@@ -1106,3 +1106,193 @@ def check_runtime_conformance(spec_dir: Path, root: Path, change_id: str) -> rsd
                     report.error(f"{change_id}/evidence.md: requisito '{req_id}' sin fila en Matriz de aceptación")
 
     return report
+
+
+def compute_metrics(spec_dir: Path) -> dict[str, object]:
+    """Calcula métricas de verificación (VER-R07) en modo solo lectura sobre /spec."""
+    specs_dir = spec_dir / "specs"
+    living_specs = (
+        [p for p in sorted(specs_dir.glob("*/spec.md")) if p.parent.name != "_template"]
+        if specs_dir.is_dir()
+        else []
+    )
+    requirements_total = sum(
+        len(rsdd_check.REQ_HEADING.findall(rsdd_check.read(p))) for p in living_specs
+    )
+
+    changes_dir = spec_dir / "changes"
+    archive_dir = spec_dir / "archive"
+    active_dirs = (
+        sorted(p for p in changes_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+        if changes_dir.is_dir()
+        else []
+    )
+    archived_dirs = (
+        sorted(p for p in archive_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+        if archive_dir.is_dir()
+        else []
+    )
+
+    by_level = {"0": 0, "1": 0, "2": 0, "3": 0}
+    task_counts: list[int] = []
+    oversized_changes: list[str] = []
+    tasks_total = 0
+    tasks_without_verification = 0
+    delta_reqs_total = 0
+    delta_reqs_uncovered = 0
+    evaluated = 0
+    rescaled_count = 0
+    findings_disp = {"fixed": 0, "accepted": 0, "rejected": 0}
+    findings_sev = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
+
+    for ch in [*active_dirs, *archived_dirs]:
+        prop_file = ch / "proposal.md"
+        if prop_file.is_file():
+            prop_text = rsdd_check.read(prop_file)
+            lvl_m = rsdd_check.LEVEL_ROW.search(prop_text)
+            if lvl_m and lvl_m.group(1) in by_level:
+                by_level[lvl_m.group(1)] += 1
+
+        tasks_file = ch / "tasks.md"
+        if tasks_file.is_file():
+            t_text = rsdd_check.read(tasks_file)
+            blocks = list(rsdd_check.TASK_BLOCK.finditer(t_text))
+            count_t = len(blocks)
+            if count_t > 0:
+                task_counts.append(count_t)
+                tasks_total += count_t
+                if count_t > 15:
+                    oversized_changes.append(ch.name)
+                for bm in blocks:
+                    ver_m = re.search(r"^\s*Verificación:\s*(.*)$", bm.group(2), re.MULTILINE)
+                    ver_val = ver_m.group(1).strip() if ver_m else ""
+                    if not ver_val or ver_val.startswith("["):
+                        tasks_without_verification += 1
+
+        ev_file = ch / "evidence.md"
+        ev_text = rsdd_check.read(ev_file) if ev_file.is_file() else ""
+        if ev_file.is_file():
+            evaluated += 1
+            decl_m = re.search(r"Nivel declarado:\s*(\d)", ev_text)
+            obs_m = re.search(r"Nivel observado:\s*(\d)", ev_text)
+            is_rescaled = bool(re.search(r"Reescalado:\s*S[íi]\b", ev_text, re.IGNORECASE))
+            if decl_m and obs_m and int(obs_m.group(1)) > int(decl_m.group(1)):
+                is_rescaled = True
+            if is_rescaled:
+                rescaled_count += 1
+
+            rev_sec = rsdd_check.section(ev_text, "Revisión independiente") or ""
+            for fm in re.finditer(
+                r"^\s*-\s*\[[^\]]+\]\s*(HIGH|MEDIUM|LOW)\b.*?(fixed|accepted|rejected)\b",
+                rev_sec,
+                re.IGNORECASE | re.MULTILINE,
+            ):
+                sev = fm.group(1).upper()
+                disp = fm.group(2).lower()
+                findings_sev[sev] += 1
+                findings_disp[disp] += 1
+
+        ch_specs = ch / "specs"
+        if ch_specs.is_dir():
+            matrix_sec = rsdd_check.section(ev_text, "Matriz de aceptación") or "" if ev_text else ""
+            for delta_file in sorted(ch_specs.glob("*/spec.md")):
+                parsed = _parse_delta_blocks(rsdd_check.read(delta_file))
+                req_ids = [str(item["id"]) for item in [*parsed["added"], *parsed["modified"]]]  # type: ignore[index]
+                delta_reqs_total += len(req_ids)
+                if ev_text:
+                    for req_id in req_ids:
+                        if req_id not in matrix_sec:
+                            delta_reqs_uncovered += 1
+
+    avg_tasks = round(sum(task_counts) / len(task_counts), 2) if task_counts else 0.0
+    max_tasks = max(task_counts) if task_counts else 0
+    rate_pct = round((rescaled_count / evaluated) * 100.0, 2) if evaluated else 0.0
+
+    open_debt_items = 0
+    state_file = spec_dir / "STATE.md"
+    if state_file.is_file():
+        debt_sec = rsdd_check.section(rsdd_check.read(state_file), "Deuda o avisos recientes") or ""
+        for raw_line in debt_sec.splitlines():
+            dm = re.match(r"^\s*-\s+(.+)$", raw_line)
+            if dm and not dm.group(1).strip().lower().startswith("ningun"):
+                open_debt_items += 1
+
+    alerts: list[str] = []
+    if oversized_changes:
+        alerts.append(
+            f"{len(oversized_changes)} cambio(s) superan 15 tareas (ART-NF03): {', '.join(oversized_changes)}"
+        )
+    if tasks_without_verification > 0:
+        alerts.append(f"{tasks_without_verification} tarea(s) sin Verificación explícita")
+    if delta_reqs_uncovered > 0:
+        alerts.append(f"{delta_reqs_uncovered} requisito(s) delta sin fila en Matriz de aceptación")
+    if rate_pct > 25.0:
+        alerts.append(f"Tasa de reescalado elevada ({rate_pct}%)")
+
+    return {
+        "metrics_version": "1.0",
+        "living_specs_count": len(living_specs),
+        "requirements_total": requirements_total,
+        "changes": {
+            "active": len(active_dirs),
+            "archived": len(archived_dirs),
+            "by_level": by_level,
+        },
+        "size": {
+            "avg_tasks": avg_tasks,
+            "max_tasks": max_tasks,
+            "oversized_changes": oversized_changes,
+        },
+        "rescaling": {
+            "evaluated": evaluated,
+            "rescaled_count": rescaled_count,
+            "rate_pct": rate_pct,
+        },
+        "traceability": {
+            "tasks_total": tasks_total,
+            "tasks_without_verification": tasks_without_verification,
+            "delta_reqs_total": delta_reqs_total,
+            "delta_reqs_uncovered_in_matrix": delta_reqs_uncovered,
+        },
+        "findings": {
+            **findings_disp,
+            "by_severity": findings_sev,
+        },
+        "open_debt_items": open_debt_items,
+        "alerts": alerts,
+    }
+
+
+def format_metrics_markdown(metrics: dict[str, object]) -> str:
+    """Formatea el resumen de métricas (VER-R07) en Markdown legible."""
+    ch = metrics["changes"]  # type: ignore[assignment]
+    sz = metrics["size"]  # type: ignore[assignment]
+    rs = metrics["rescaling"]  # type: ignore[assignment]
+    tr = metrics["traceability"]  # type: ignore[assignment]
+    fn = metrics["findings"]  # type: ignore[assignment]
+    sev = fn["by_severity"]  # type: ignore[index]
+    alerts = metrics["alerts"]  # type: ignore[assignment]
+
+    lines = [
+        "# Métricas de verificación R-SDD (`VER-R07`)",
+        "",
+        "| Indicador | Valor |",
+        "|---|---:|",
+        f"| Specs vivas (dominios) | {metrics['living_specs_count']} |",
+        f"| Requisitos en specs vivas | {metrics['requirements_total']} |",
+        f"| Cambios activos / archivados | {ch['active']} / {ch['archived']} |",
+        f"| Tamaño medio / máx. de `tasks.md` | {sz['avg_tasks']} / {sz['max_tasks']} tareas |",
+        f"| Reescalados (`evidence.md`) | {rs['rescaled_count']}/{rs['evaluated']} ({rs['rate_pct']}%) |",
+        f"| Tareas totales / sin verificación | {tr['tasks_total']} / {tr['tasks_without_verification']} |",
+        f"| Requisitos delta / sin matriz | {tr['delta_reqs_total']} / {tr['delta_reqs_uncovered_in_matrix']} |",
+        f"| Hallazgos (`fixed`/`accepted`/`rejected`) | {fn['fixed']} / {fn['accepted']} / {fn['rejected']} (HIGH: {sev['HIGH']}, MEDIUM: {sev['MEDIUM']}, LOW: {sev['LOW']}) |",
+        f"| Avisos abiertos en `STATE.md` | {metrics['open_debt_items']} |",
+        "",
+        "## Alertas accionables",
+        "",
+    ]
+    if alerts:
+        lines.extend(f"- {a}" for a in alerts)
+    else:
+        lines.append("- Ninguna alerta activa.")
+    return "\n".join(lines)

@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
 Última actualización: 2026-11-28 por rsdd state sync
-Última sincronización de specs: 2026-11-28 (011-concurrencia-state-y-deltas)
+Última sincronización de specs: 2026-11-28 (012-metricas-verificacion)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): Fase 6 completada (`v1.1.0`) — Siguiente: Fase 7 (`v1.2.0` Métricas)
+Fase actual (ROADMAP): Fase 7 completada (`v1.2.0`) — Siguiente: Fase 8 (`v1.3.0` Adopción)
 
 ## 1. Cambios activos
 
@@ -11,10 +11,11 @@ Fase actual (ROADMAP): Fase 6 completada (`v1.1.0`) — Siguiente: Fase 7 (`v1.2
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-11-28: archivado cambio `012-metricas-verificacion` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `011-concurrencia-state-y-deltas` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `010-estabilizacion-v100` vía `rsdd change archive`.
 - 2026-11-26: fundación (`v0.1.0`), evidencia ejecutable (`v0.2.0`), licencia
@@ -26,8 +27,8 @@ No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecuta
 
 ## 3. Siguiente acción prevista
 
-- **Fase 7 (`spec/ROADMAP.md`)**: implementar `v1.2.0` (`rsdd metrics` según
-  `VER-R07`) manteniendo 100% compatibilidad con la rama `1.x`.
+- **Fase 8 (`spec/ROADMAP.md`)**: preparar `v1.3.0` (ejemplo ejecutable con
+  código y tests reales, publicación en PyPI, `docs/en/` completo y adaptadores).
 
 ## 4. Bloqueos abiertos (BLOCKED)
 

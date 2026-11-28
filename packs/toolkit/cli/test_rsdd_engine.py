@@ -593,6 +593,57 @@ class RsddEngineTests(unittest.TestCase):
             self.assertIn("archivado cambio `001-auth-hardening`", state_text)
             self.assertTrue(rsdd_engine.sync_state(spec_dir, check_only=True)["in_sync"])
 
+    def test_compute_metrics_on_repo_spec(self) -> None:
+        metrics = rsdd_engine.compute_metrics(REPO_ROOT / "spec")
+        self.assertEqual(metrics["metrics_version"], "1.0")
+        self.assertGreaterEqual(int(metrics["living_specs_count"]), 4)  # type: ignore[arg-type]
+        changes = metrics["changes"]  # type: ignore[index]
+        self.assertGreaterEqual(int(changes["archived"]), 10)  # type: ignore[arg-type]
+        tr = metrics["traceability"]  # type: ignore[index]
+        self.assertEqual(tr["tasks_without_verification"], 0)
+        self.assertEqual(tr["delta_reqs_uncovered_in_matrix"], 0)
+
+    def test_compute_metrics_detects_rescaling_oversized_and_findings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root, level=1)
+            tasks_lines = ["# TASKS\n"]
+            for idx in range(1, 16):
+                tasks_lines.append(
+                    f"- [x] T{idx:02d} Tarea {idx}\n      Cubre: [AUTH-R03]\n      Verificación: unittest\n      Dependencias: [Ninguna]\n"
+                )
+            tasks_lines.append("- [ ] T16 Sin verif\n      Cubre: [AUTH-R01]\n      Dependencias: [Ninguna]\n")
+            (spec_dir / "changes" / "001-auth-hardening" / "tasks.md").write_text(
+                "\n".join(tasks_lines), encoding="utf-8"
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "review": {
+                        "findings": [
+                            {"id": "H01", "severity": "HIGH", "criterion": "AUTH-R03", "detail": "Fallo", "disposition": "fixed"},
+                            {"id": "H02", "severity": "LOW", "criterion": "AUTH-R01", "detail": "Nota", "disposition": "accepted"},
+                        ]
+                    },
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            metrics = rsdd_engine.compute_metrics(spec_dir)
+            self.assertEqual(metrics["size"]["oversized_changes"], ["001-auth-hardening"])  # type: ignore[index]
+            self.assertEqual(metrics["rescaling"]["rescaled_count"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["traceability"]["tasks_without_verification"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["fixed"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["accepted"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["by_severity"]["HIGH"], 1)  # type: ignore[index]
+            self.assertGreaterEqual(len(metrics["alerts"]), 2)  # type: ignore[arg-type]
+
     def test_export_filters_placeholder_constitution_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             spec_dir = _setup_change_repo(Path(tmp))
@@ -848,6 +899,57 @@ class RsddEngineTests(unittest.TestCase):
             self.assertIn("`001-auth-hardening`", state_text)
             self.assertIn("archivado cambio `001-auth-hardening`", state_text)
             self.assertTrue(rsdd_engine.sync_state(spec_dir, check_only=True)["in_sync"])
+
+    def test_compute_metrics_on_repo_spec(self) -> None:
+        metrics = rsdd_engine.compute_metrics(REPO_ROOT / "spec")
+        self.assertEqual(metrics["metrics_version"], "1.0")
+        self.assertGreaterEqual(int(metrics["living_specs_count"]), 4)  # type: ignore[arg-type]
+        changes = metrics["changes"]  # type: ignore[index]
+        self.assertGreaterEqual(int(changes["archived"]), 10)  # type: ignore[arg-type]
+        tr = metrics["traceability"]  # type: ignore[index]
+        self.assertEqual(tr["tasks_without_verification"], 0)
+        self.assertEqual(tr["delta_reqs_uncovered_in_matrix"], 0)
+
+    def test_compute_metrics_detects_rescaling_oversized_and_findings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root, level=1)
+            tasks_lines = ["# TASKS\n"]
+            for idx in range(1, 16):
+                tasks_lines.append(
+                    f"- [x] T{idx:02d} Tarea {idx}\n      Cubre: [AUTH-R03]\n      Verificación: unittest\n      Dependencias: [Ninguna]\n"
+                )
+            tasks_lines.append("- [ ] T16 Sin verif\n      Cubre: [AUTH-R01]\n      Dependencias: [Ninguna]\n")
+            (spec_dir / "changes" / "001-auth-hardening" / "tasks.md").write_text(
+                "\n".join(tasks_lines), encoding="utf-8"
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "review": {
+                        "findings": [
+                            {"id": "H01", "severity": "HIGH", "criterion": "AUTH-R03", "detail": "Fallo", "disposition": "fixed"},
+                            {"id": "H02", "severity": "LOW", "criterion": "AUTH-R01", "detail": "Nota", "disposition": "accepted"},
+                        ]
+                    },
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            metrics = rsdd_engine.compute_metrics(spec_dir)
+            self.assertEqual(metrics["size"]["oversized_changes"], ["001-auth-hardening"])  # type: ignore[index]
+            self.assertEqual(metrics["rescaling"]["rescaled_count"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["traceability"]["tasks_without_verification"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["fixed"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["accepted"], 1)  # type: ignore[index]
+            self.assertEqual(metrics["findings"]["by_severity"]["HIGH"], 1)  # type: ignore[index]
+            self.assertGreaterEqual(len(metrics["alerts"]), 2)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

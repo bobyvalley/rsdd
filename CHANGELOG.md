@@ -10,6 +10,19 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.2.0] — 2026-11-28
+
+### Añadido
+
+- **Métricas ejecutables (`VER-R07`)**: nuevo subcomando
+  `rsdd metrics [--spec-dir spec] [--json] [--out reporte.md]` y funciones
+  `compute_metrics()` / `format_metrics_markdown()` en `rsdd_engine.py` (solo
+  lectura sobre `/spec`, cero dependencias externas).
+- Actualización de `VER-R07` en `spec/specs/verificacion/spec.md`,
+  `docs/05-verificacion.md`, `packs/toolkit/README.md` y `spec/ROADMAP.md`
+  (Fase 7 `DONE`).
+- 3 nuevos tests unitarios en `test_rsdd_engine.py` y `test_rsdd_cli.py`.
+
 ## [1.1.0] — 2026-11-28
 
 ### Añadido

@@ -152,6 +152,19 @@ No conviertas las métricas en burocracia. Úsalas para detectar problemas:
 | Tiempo hasta reconciliar un hotfix | Disciplina de cierre |
 | Tamaño medio de `tasks.md` | Cambios demasiado grandes |
 
+### Extracción automática con el Toolkit
+
+Si usas el pack opcional `Toolkit`, puedes calcular estas métricas en modo solo
+lectura desde `/spec` sin añadir burocracia manual:
+
+```bash
+python packs/toolkit/cli/rsdd.py metrics --spec-dir spec
+python packs/toolkit/cli/rsdd.py metrics --spec-dir spec --json --out metrics.json
+```
+
+Usa las alertas (por ejemplo, cambios con `>15` tareas o tasa alta de
+reescalado) para ajustar el tamaño o la descomposición de los siguientes cambios.
+
 ## 8. Antipatrones de verificación
 
 - **Verde falso**: modificar tests de aceptación para que pasen.

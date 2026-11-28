@@ -77,8 +77,10 @@
 
 - Objetivo verificable: comando `rsdd metrics [--json] [--out]` calculando
   tamaño medio, tasa de reescalado, cobertura y hallazgos desde `/spec`.
-- Estado: PENDING
+- Estado: DONE
 - Dependencias: Fase 6 completada.
+- Cambios incluidos:
+  - [x] `012-metricas-verificacion` (Nivel 2)
 
 ## Fase 8: `v1.3.0` — Adopción sin fricción y ecosistema
 

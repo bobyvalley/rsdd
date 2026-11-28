@@ -233,6 +233,30 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc_ok, 0)
             self.assertIn("001-primero", (spec_dir / "STATE.md").read_text(encoding="utf-8"))
 
+    def test_metrics_cli_markdown_json_and_out_file(self) -> None:
+        import json
+
+        out_md = io.StringIO()
+        with redirect_stdout(out_md):
+            rc_md = rsdd.main(["metrics", "--spec-dir", str(REPO_ROOT / "spec")])
+        self.assertEqual(rc_md, 0)
+        self.assertIn("# Métricas de verificación R-SDD", out_md.getvalue())
+
+        out_json = io.StringIO()
+        with redirect_stdout(out_json):
+            rc_json = rsdd.main(["metrics", "--spec-dir", str(REPO_ROOT / "spec"), "--json"])
+        self.assertEqual(rc_json, 0)
+        parsed = json.loads(out_json.getvalue())
+        self.assertEqual(parsed["metrics_version"], "1.0")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "reporte.md"
+            with redirect_stdout(io.StringIO()):
+                rc_out = rsdd.main(["metrics", "--spec-dir", str(REPO_ROOT / "spec"), "--out", str(report_path)])
+            self.assertEqual(rc_out, 0)
+            self.assertTrue(report_path.is_file())
+            self.assertIn("# Métricas de verificación R-SDD", report_path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
