@@ -296,6 +296,49 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc3, 0)
             self.assertIn("Follow the canonical R-SDD protocol", claude_file.read_text(encoding="utf-8"))
 
+    def test_lint_and_review_cli_commands(self) -> None:
+        import json
+
+        out_lint = io.StringIO()
+        with redirect_stdout(out_lint):
+            rc_lint = rsdd.main(["lint", "--spec-dir", str(REPO_ROOT / "spec"), "--root", str(REPO_ROOT), "--json"])
+        self.assertEqual(rc_lint, 0)
+        lint_data = json.loads(out_lint.getvalue())
+        self.assertEqual(lint_data["summary"]["high"], 0)
+
+        out_scope = io.StringIO()
+        with redirect_stdout(out_scope):
+            rc_scope = rsdd.main(
+                [
+                    "review",
+                    "check-scope",
+                    "014-calidad-semantica-y-revision",
+                    "--spec-dir",
+                    str(REPO_ROOT / "spec"),
+                    "--files",
+                    "packs/toolkit/cli/rsdd.py",
+                ]
+            )
+        self.assertEqual(rc_scope, 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pack_path = Path(tmp) / "review-pack.md"
+            with redirect_stdout(io.StringIO()):
+                rc_pack = rsdd.main(
+                    [
+                        "review",
+                        "pack",
+                        "014-calidad-semantica-y-revision",
+                        "--spec-dir",
+                        str(REPO_ROOT / "spec"),
+                        "--out",
+                        str(pack_path),
+                    ]
+                )
+            self.assertEqual(rc_pack, 0)
+            self.assertTrue(pack_path.is_file())
+            self.assertIn("REVIEW PACK", pack_path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

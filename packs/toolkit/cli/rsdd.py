@@ -556,6 +556,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_metrics.add_argument("--json", action="store_true", help="Salida en formato JSON")
     p_metrics.add_argument("--out", default="", help="Ruta opcional para guardar el reporte")
 
+    p_lint = sub.add_parser("lint", help="Audita calidad de specs y tests (VER-R12)")
+    p_lint.add_argument("--spec-dir", default="spec")
+    p_lint.add_argument("--root", default=".")
+    p_lint.add_argument("--no-tests", action="store_true", help="Omite auditoría estática de tests")
+    p_lint.add_argument("--strict", action="store_true", help="Falla ante cualquier hallazgo (por defecto solo HIGH)")
+    p_lint.add_argument("--json", action="store_true", help="Salida en formato JSON")
+
+    p_review = sub.add_parser("review", help="Herramientas deterministas de Capa 3 (VER-R12)")
+    sub_review = p_review.add_subparsers(dest="review_cmd", required=True)
+
+    p_rev_pack = sub_review.add_parser("pack", help="Compila paquete de revisión de contexto limpio")
+    p_rev_pack.add_argument("change_id", help="ID del cambio")
+    p_rev_pack.add_argument("--spec-dir", default="spec")
+    p_rev_pack.add_argument("--base", default="")
+    p_rev_pack.add_argument("--head", default="HEAD")
+    p_rev_pack.add_argument("--json", action="store_true")
+    p_rev_pack.add_argument("--out", default="", help="Ruta opcional para guardar el paquete")
+
+    p_rev_scope = sub_review.add_parser("check-scope", help="Verifica alcance del diff contra allowed_paths")
+    p_rev_scope.add_argument("change_id", help="ID del cambio")
+    p_rev_scope.add_argument("--spec-dir", default="spec")
+    p_rev_scope.add_argument("--base", default="")
+    p_rev_scope.add_argument("--head", default="HEAD")
+    p_rev_scope.add_argument("--files", default="", help="Lista separada por comas de archivos a comprobar")
+    p_rev_scope.add_argument("--json", action="store_true")
+
     return parser
 
 
@@ -748,6 +774,70 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(output_text)
         return 0
+
+    if args.command == "lint":
+        import rsdd_engine  # noqa: E402
+
+        res = rsdd_engine.lint_quality(
+            Path(args.spec_dir).resolve(),
+            Path(args.root).resolve(),
+            check_tests=not args.no_tests,
+        )
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(rsdd_engine.format_lint_markdown(res))
+        summary = res["summary"]  # type: ignore[assignment]
+        if args.strict:
+            has_err = (summary["high"] + summary["medium"] + summary["low"]) > 0
+        else:
+            has_err = summary["high"] > 0
+        return 1 if has_err else 0
+
+    if args.command == "review":
+        import rsdd_engine  # noqa: E402
+
+        spec_dir = Path(args.spec_dir).resolve()
+        if args.review_cmd == "check-scope":
+            files_list = [f.strip() for f in args.files.split(",") if f.strip()] if args.files else None
+            try:
+                res = rsdd_engine.check_diff_scope(
+                    spec_dir, args.change_id, base=args.base, head=args.head, files=files_list
+                )
+            except FileNotFoundError as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                if res["compliant"]:
+                    print(f"Scope OK ({args.change_id}): {len(res['checked_files'])} archivo(s) verificados.")
+                else:
+                    for v in res["violations"]:  # type: ignore[attr-defined]
+                        print(f"  ERROR  {v['file']}: {v['reason']}")
+            return 0 if res["compliant"] else 1
+
+        if args.review_cmd == "pack":
+            try:
+                pack = rsdd_engine.build_review_pack(
+                    spec_dir, args.change_id, base=args.base, head=args.head
+                )
+            except FileNotFoundError as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            out_txt = (
+                json.dumps(pack, ensure_ascii=False, indent=2)
+                if args.json
+                else rsdd_engine.format_review_pack_markdown(pack)
+            )
+            if args.out:
+                out_p = Path(args.out)
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                out_p.write_text(out_txt.rstrip() + "\n", encoding="utf-8")
+                print(f"Paquete de revisión guardado en: {args.out}")
+            else:
+                print(out_txt)
+            return 0
 
     return 1
 

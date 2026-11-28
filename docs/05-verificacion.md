@@ -180,3 +180,21 @@ reescalado) para ajustar el tamaño o la descomposición de los siguientes cambi
 
 **Primero lo objetivo, después lo subjetivo.** Si la Capa 1 falla, no hay nada
 que discutir: hay que corregir.
+
+### Auditoría estática (`rsdd lint`) y paquete de Capa 3 (`rsdd review`)
+
+Para elevar el suelo determinista sin sustituir la revisión independiente:
+
+```bash
+python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root .
+python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug>
+python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
+```
+
+- `rsdd lint` detecta escenarios vacíos/triviales, términos ambiguos sin umbral
+  numérico y tests con verde falso (tautologías o funciones Python sin
+  aserciones vía `ast`).
+- `rsdd review check-scope` valida el diff frente a `allowed_paths`,
+  `read_only_contracts` y solo lectura en `spec/archive/`.
+- `rsdd review pack` compila un contexto limpio con checklist criterio por
+  criterio y preguntas adversariales, pero **no sustituye** el juicio de Capa 3.

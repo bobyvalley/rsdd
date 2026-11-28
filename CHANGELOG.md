@@ -10,6 +10,22 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.4.0] — 2026-11-28
+
+### Añadido
+
+- **Auditoría de calidad y revisión independiente (`VER-R12`)**:
+  - `rsdd lint`: heurísticas de escenarios triviales/ambiguos en specs y
+    auditoría estática AST/regex de tests con verde falso (tautologías, tests
+    Python sin aserciones y skips sin motivo).
+  - `rsdd review check-scope <id>`: control determinista de `allowed_paths`,
+    `read_only_contracts` y solo lectura en `spec/archive/`.
+  - `rsdd review pack <id>`: paquete adversarial de contexto limpio para Capa 3
+    con checklist criterio por criterio y 5 preguntas adversariales.
+- Actualización de `docs/05-verificacion.md`, `docs/en/03-verification-evidence-and-agents.md`,
+  `packs/toolkit/README.md` y `spec/ROADMAP.md` (Fase 9 `DONE`).
+- 5 nuevos tests unitarios en `test_rsdd_engine.py` y `test_rsdd_cli.py`.
+
 ## [1.3.0] — 2026-11-28
 
 ### Añadido

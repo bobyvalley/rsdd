@@ -42,3 +42,15 @@ sections:
   PRs, or introducing real secrets/PII.
 - **Role separation**: in multi-agent setups, the implementer never edits specs
   or acceptance tests, and the reviewer operates in a clean read-only context.
+
+### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`)
+
+`Toolkit` adds read-only helpers to raise the deterministic floor without
+replacing Layer 3 human/independent review (`VER-R12`):
+
+- `rsdd lint`: flags trivial/ambiguous scenarios and fake-green tests (tautologies
+  and assertion-free Python tests via `ast`).
+- `rsdd review check-scope <id>`: verifies diffs against `allowed_paths`,
+  `read_only_contracts`, and read-only `spec/archive/`.
+- `rsdd review pack <id>`: compiles a clean-context review package with an
+  acceptance checklist and adversarial questions.

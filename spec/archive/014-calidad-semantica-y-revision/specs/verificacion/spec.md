@@ -1,0 +1,33 @@
+# DELTA DE SPEC — Cambio 014-calidad-semantica-y-revision sobre Dominio: Verificación
+
+Spec viva base: `/spec/specs/verificacion/spec.md`
+
+## ADDED (nuevos requisitos)
+
+### [VER-R12] Auditoría de calidad de specs/tests y paquete determinista de revisión independiente
+
+Descripción: el Toolkit provee auditoría estática determinista sobre specs y
+tests (`rsdd lint`), verificación de alcance sobre el diff (`rsdd review check-scope`)
+y compilación de un paquete adversarial de contexto limpio para Capa 3
+(`rsdd review pack`), elevando el suelo determinista sin sustituir la revisión
+independiente humana o de agente limpio.
+
+- Escenario: escenario trivial o ambiguo en spec
+  - Given una spec con un `Then` vacío/trivial o un término ambiguo sin métrica numérica
+  - When se ejecuta `rsdd lint`
+  - Then reporta hallazgo `SPEC-TRIVIAL-SCENARIO` (`HIGH`) o `SPEC-AMBIGUOUS-TERM` (`LOW`)
+
+- Escenario: verde falso en tests
+  - Given un test con aserción tautológica o una función de test Python sin aserciones (`ast`)
+  - When se ejecuta `rsdd lint`
+  - Then reporta hallazgo `TEST-TAUTOLOGY` (`HIGH`) o `TEST-NO-ASSERTION` (`MEDIUM`)
+
+- Escenario: violación de alcance en diff
+  - Given un diff que toca `spec/archive/`, un contrato de solo lectura o una ruta fuera de `scope.allowed_paths`
+  - When se ejecuta `rsdd review check-scope <id>`
+  - Then devuelve código distinto de cero indicando las violaciones detectadas
+
+- Escenario: compilación de paquete de revisión de contexto limpio
+  - Given un cambio activo o archivado
+  - When se ejecuta `rsdd review pack <id>`
+  - Then genera un paquete con constitución, criterios, deltas, `diff_hash`, resultado de `check-scope`, checklist por criterio y 5 preguntas adversariales

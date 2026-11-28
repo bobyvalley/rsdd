@@ -95,8 +95,10 @@
 
 - Objetivo verificable: `rsdd lint` (heurísticas en specs y auditoría AST de
   tests), `rsdd review check-scope` y `rsdd review pack` (`VER-R12`).
-- Estado: PENDING
+- Estado: DONE
 - Dependencias: Fase 8 completada.
+- Cambios incluidos:
+  - [x] `014-calidad-semantica-y-revision` (Nivel 2)
 
 ## Fase 10: `v1.5.0` — Ejemplo ejecutable con código/tests y publicación PyPI
 

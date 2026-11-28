@@ -644,6 +644,89 @@ class RsddEngineTests(unittest.TestCase):
             self.assertEqual(metrics["findings"]["by_severity"]["HIGH"], 1)  # type: ignore[index]
             self.assertGreaterEqual(len(metrics["alerts"]), 2)  # type: ignore[arg-type]
 
+    def test_lint_quality_detects_ambiguous_specs_trivial_scenarios_and_fake_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "specs" / "auth" / "spec.md").write_text(
+                "# SPEC VIVA — Dominio: Auth\n\n"
+                "### [AUTH-R01] Login\n\n"
+                "Descripción: el sistema responde rápido.\n\n"
+                "- Escenario: malo\n"
+                "  - Given usuario válido\n"
+                "  - When inicia sesión\n"
+                "  - Then TBD\n",
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests" / "test_sample.py").write_text(
+                "import unittest\n\n"
+                "class DemoTests(unittest.TestCase):\n"
+                "    def test_tautology(self):\n"
+                "        assert True\n\n"
+                "    def test_empty(self):\n"
+                "        x = 1 + 1\n\n"
+                "    def test_valid(self):\n"
+                "        self.assertEqual(2 + 2, 4)\n",
+                encoding="utf-8",
+            )
+            (root / "tests" / "DemoTest.java").write_text(
+                "class DemoTest { void t() { assertTrue(true); } }\n",
+                encoding="utf-8",
+            )
+            res = rsdd_engine.lint_quality(spec_dir, root)
+            spec_codes = {f["code"] for f in res["spec_findings"]}  # type: ignore[index]
+            test_codes = {f["code"] for f in res["test_findings"]}  # type: ignore[index]
+            self.assertIn("SPEC-TRIVIAL-SCENARIO", spec_codes)
+            self.assertIn("SPEC-AMBIGUOUS-TERM", spec_codes)
+            self.assertIn("TEST-TAUTOLOGY", test_codes)
+            self.assertIn("TEST-NO-ASSERTION", test_codes)
+            self.assertGreaterEqual(res["summary"]["high"], 3)  # type: ignore[index]
+            self.assertEqual(res["summary"]["medium"], 1)  # type: ignore[index]
+
+    def test_lint_quality_clean_on_rsdd_repo(self) -> None:
+        res = rsdd_engine.lint_quality(REPO_ROOT / "spec", REPO_ROOT)
+        self.assertEqual(res["summary"]["high"], 0, res)  # type: ignore[index]
+        self.assertEqual(res["summary"]["medium"], 0, res)  # type: ignore[index]
+
+    def test_check_diff_scope_enforces_allowed_paths_and_read_only_contracts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional):\n  - `src/auth/**`\n  - `tests/`\n"
+                "- Contratos de solo lectura (opcional):\n  - `contracts/auth.v1.md`\n",
+                encoding="utf-8",
+            )
+            ok = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py", "tests/test_login.py"]
+            )
+            self.assertTrue(ok["compliant"], ok)
+
+            bad = rsdd_engine.check_diff_scope(
+                spec_dir,
+                "001-auth-hardening",
+                files=["src/billing/pay.py", "contracts/auth.v1.md", "spec/archive/000/log.md"],
+            )
+            self.assertFalse(bad["compliant"])
+            self.assertEqual(len(bad["violations"]), 3)  # type: ignore[arg-type]
+
+    def test_build_review_pack_generates_clean_context_and_adversarial_checklist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            pack = rsdd_engine.build_review_pack(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py"]
+            )
+            self.assertEqual(pack["change_id"], "001-auth-hardening")
+            self.assertEqual(len(pack["adversarial_questions"]), 5)  # type: ignore[arg-type]
+            self.assertGreaterEqual(len(pack["constitution_rules"]), 1)  # type: ignore[arg-type]
+            self.assertGreaterEqual(len(pack["checklist"]), 1)  # type: ignore[arg-type]
+            md = rsdd_engine.format_review_pack_markdown(pack)
+            self.assertIn("REVIEW PACK (Capa 3 — Contexto limpio)", md)
+            self.assertIn("Preguntas adversariales obligatorias", md)
+
     def test_export_filters_placeholder_constitution_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             spec_dir = _setup_change_repo(Path(tmp))
@@ -950,6 +1033,89 @@ class RsddEngineTests(unittest.TestCase):
             self.assertEqual(metrics["findings"]["accepted"], 1)  # type: ignore[index]
             self.assertEqual(metrics["findings"]["by_severity"]["HIGH"], 1)  # type: ignore[index]
             self.assertGreaterEqual(len(metrics["alerts"]), 2)  # type: ignore[arg-type]
+
+    def test_lint_quality_detects_ambiguous_specs_trivial_scenarios_and_fake_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (spec_dir / "specs" / "auth" / "spec.md").write_text(
+                "# SPEC VIVA — Dominio: Auth\n\n"
+                "### [AUTH-R01] Login\n\n"
+                "Descripción: el sistema responde rápido.\n\n"
+                "- Escenario: malo\n"
+                "  - Given usuario válido\n"
+                "  - When inicia sesión\n"
+                "  - Then TBD\n",
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests" / "test_sample.py").write_text(
+                "import unittest\n\n"
+                "class DemoTests(unittest.TestCase):\n"
+                "    def test_tautology(self):\n"
+                "        assert True\n\n"
+                "    def test_empty(self):\n"
+                "        x = 1 + 1\n\n"
+                "    def test_valid(self):\n"
+                "        self.assertEqual(2 + 2, 4)\n",
+                encoding="utf-8",
+            )
+            (root / "tests" / "DemoTest.java").write_text(
+                "class DemoTest { void t() { assertTrue(true); } }\n",
+                encoding="utf-8",
+            )
+            res = rsdd_engine.lint_quality(spec_dir, root)
+            spec_codes = {f["code"] for f in res["spec_findings"]}  # type: ignore[index]
+            test_codes = {f["code"] for f in res["test_findings"]}  # type: ignore[index]
+            self.assertIn("SPEC-TRIVIAL-SCENARIO", spec_codes)
+            self.assertIn("SPEC-AMBIGUOUS-TERM", spec_codes)
+            self.assertIn("TEST-TAUTOLOGY", test_codes)
+            self.assertIn("TEST-NO-ASSERTION", test_codes)
+            self.assertGreaterEqual(res["summary"]["high"], 3)  # type: ignore[index]
+            self.assertEqual(res["summary"]["medium"], 1)  # type: ignore[index]
+
+    def test_lint_quality_clean_on_rsdd_repo(self) -> None:
+        res = rsdd_engine.lint_quality(REPO_ROOT / "spec", REPO_ROOT)
+        self.assertEqual(res["summary"]["high"], 0, res)  # type: ignore[index]
+        self.assertEqual(res["summary"]["medium"], 0, res)  # type: ignore[index]
+
+    def test_check_diff_scope_enforces_allowed_paths_and_read_only_contracts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional):\n  - `src/auth/**`\n  - `tests/`\n"
+                "- Contratos de solo lectura (opcional):\n  - `contracts/auth.v1.md`\n",
+                encoding="utf-8",
+            )
+            ok = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py", "tests/test_login.py"]
+            )
+            self.assertTrue(ok["compliant"], ok)
+
+            bad = rsdd_engine.check_diff_scope(
+                spec_dir,
+                "001-auth-hardening",
+                files=["src/billing/pay.py", "contracts/auth.v1.md", "spec/archive/000/log.md"],
+            )
+            self.assertFalse(bad["compliant"])
+            self.assertEqual(len(bad["violations"]), 3)  # type: ignore[arg-type]
+
+    def test_build_review_pack_generates_clean_context_and_adversarial_checklist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            pack = rsdd_engine.build_review_pack(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py"]
+            )
+            self.assertEqual(pack["change_id"], "001-auth-hardening")
+            self.assertEqual(len(pack["adversarial_questions"]), 5)  # type: ignore[arg-type]
+            self.assertGreaterEqual(len(pack["constitution_rules"]), 1)  # type: ignore[arg-type]
+            self.assertGreaterEqual(len(pack["checklist"]), 1)  # type: ignore[arg-type]
+            md = rsdd_engine.format_review_pack_markdown(pack)
+            self.assertIn("REVIEW PACK (Capa 3 — Contexto limpio)", md)
+            self.assertIn("Preguntas adversariales obligatorias", md)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-28 (cambio 012-metricas-verificacion)
+Última sincronización: 2026-11-28 (cambio 014-calidad-semantica-y-revision)
 
 ## 1. Propósito y fronteras
 
@@ -273,6 +273,34 @@ ejecutable de conformidad en `contracts/conformance/`.
   - When se ejecutan en CI o local
   - Then la suite certifica conformidad, `state sync --check` valida el índice de `STATE.md` y `rsdd --version` devuelve la versión vigente
 
+### [VER-R12] Auditoría de calidad de specs/tests y paquete determinista de revisión independiente
+
+Descripción: el Toolkit provee auditoría estática determinista sobre specs y
+tests (`rsdd lint`), verificación de alcance sobre el diff (`rsdd review check-scope`)
+y compilación de un paquete adversarial de contexto limpio para Capa 3
+(`rsdd review pack`), elevando el suelo determinista sin sustituir la revisión
+independiente humana o de agente limpio.
+
+- Escenario: escenario trivial o ambiguo en spec
+  - Given una spec con un `Then` vacío/trivial o un término ambiguo sin métrica numérica
+  - When se ejecuta `rsdd lint`
+  - Then reporta hallazgo `SPEC-TRIVIAL-SCENARIO` (`HIGH`) o `SPEC-AMBIGUOUS-TERM` (`LOW`)
+
+- Escenario: verde falso en tests
+  - Given un test con aserción tautológica o una función de test Python sin aserciones (`ast`)
+  - When se ejecuta `rsdd lint`
+  - Then reporta hallazgo `TEST-TAUTOLOGY` (`HIGH`) o `TEST-NO-ASSERTION` (`MEDIUM`)
+
+- Escenario: violación de alcance en diff
+  - Given un diff que toca `spec/archive/`, un contrato de solo lectura o una ruta fuera de `scope.allowed_paths`
+  - When se ejecuta `rsdd review check-scope <id>`
+  - Then devuelve código distinto de cero indicando las violaciones detectadas
+
+- Escenario: compilación de paquete de revisión de contexto limpio
+  - Given un cambio activo o archivado
+  - When se ejecuta `rsdd review pack <id>`
+  - Then genera un paquete con constitución, criterios, deltas, `diff_hash`, resultado de `check-scope`, checklist por criterio y 5 preguntas adversariales
+
 ## 3. Invariantes
 
 - [INV-01] Ninguna capa se salta si la anterior no está en verde.
@@ -322,3 +350,4 @@ ejecutable de conformidad en `contracts/conformance/`.
 | 010-estabilizacion-v100 | 2026-11-28 | Fusión automática de deltas |
 | 011-concurrencia-state-y-deltas | 2026-11-28 | Fusión automática de deltas |
 | 012-metricas-verificacion | 2026-11-28 | Fusión automática de deltas |
+| 014-calidad-semantica-y-revision | 2026-11-28 | Fusión automática de deltas |

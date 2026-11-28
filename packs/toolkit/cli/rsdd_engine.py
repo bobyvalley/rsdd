@@ -10,6 +10,8 @@ Implementa:
 
 from __future__ import annotations
 
+import ast
+import fnmatch
 import hashlib
 import json
 import re
@@ -1295,4 +1297,407 @@ def format_metrics_markdown(metrics: dict[str, object]) -> str:
         lines.extend(f"- {a}" for a in alerts)
     else:
         lines.append("- Ninguna alerta activa.")
+    return "\n".join(lines)
+
+
+AMBIGUOUS_SPEC_RE = re.compile(
+    r"\b(r[aá]pido|r[aá]pidamente|eficiente|eficientemente|f[aá]cilmente|adecuadamente|fast|efficiently|easily|appropriate|etc\.?)\b",
+    re.IGNORECASE,
+)
+
+
+def _ast_call_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return ""
+
+
+def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dict[str, object]:
+    """Auditoría estática determinista de ambigüedad en specs y verde falso en tests."""
+    spec_findings: list[dict[str, object]] = []
+    test_findings: list[dict[str, object]] = []
+
+    spec_files: list[Path] = []
+    specs_dir = spec_dir / "specs"
+    if specs_dir.is_dir():
+        spec_files.extend(p for p in sorted(specs_dir.glob("*/spec.md")) if p.parent.name != "_template")
+    changes_dir = spec_dir / "changes"
+    if changes_dir.is_dir():
+        for ch in sorted(p for p in changes_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
+            if (ch / "specs").is_dir():
+                spec_files.extend(sorted((ch / "specs").glob("*/spec.md")))
+
+    for sf in spec_files:
+        try:
+            rel_sf = sf.relative_to(root).as_posix()
+        except ValueError:
+            rel_sf = str(sf)
+        in_fence = False
+        for lineno, line in enumerate(rsdd_check.read(sf).splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            scen_m = re.match(r"^\s*-\s*(Given|When|Then)\s+(.*)$", line)
+            if scen_m:
+                val = scen_m.group(2).strip()
+                if (
+                    len(val) < 6
+                    or val.lower() in ("todo", "tbd", "...", "xxx")
+                    or (val.startswith("[") and val.endswith("]"))
+                ):
+                    spec_findings.append(
+                        {
+                            "severity": "HIGH",
+                            "code": "SPEC-TRIVIAL-SCENARIO",
+                            "file": rel_sf,
+                            "line": lineno,
+                            "detail": f"Cláusula '{scen_m.group(1)}' vacía o trivial: '{val}'",
+                        }
+                    )
+            if (stripped.startswith("Descripción:") or (scen_m and scen_m.group(1) == "Then")) and AMBIGUOUS_SPEC_RE.search(line):
+                if not re.search(r"(\d|<|>|%|\bms\b)", line, re.IGNORECASE):
+                    spec_findings.append(
+                        {
+                            "severity": "LOW",
+                            "code": "SPEC-AMBIGUOUS-TERM",
+                            "file": rel_sf,
+                            "line": lineno,
+                            "detail": f"Término ambiguo sin umbral numérico en '{stripped[:80]}'",
+                        }
+                    )
+
+    if check_tests and root.is_dir():
+        skip_dirs = {".git", "node_modules", "target", "build", "dist", ".venv", "venv", "__pycache__", "archive"}
+        for tf in sorted(root.rglob("*")):
+            if not tf.is_file() or any(part in skip_dirs for part in tf.parts):
+                continue
+            name = tf.name
+            is_py_test = name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+            is_other_test = name.endswith(("Test.java", ".test.ts", ".test.js", ".spec.ts"))
+            if not (is_py_test or is_other_test):
+                continue
+            try:
+                rel_tf = tf.relative_to(root).as_posix()
+            except ValueError:
+                rel_tf = str(tf)
+
+            if is_py_test:
+                try:
+                    src = tf.read_text(encoding="utf-8", errors="replace")
+                    tree = ast.parse(src, filename=str(tf))
+                except (OSError, SyntaxError):
+                    continue
+                for node in ast.walk(tree):
+                    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        continue
+                    if not node.name.startswith("test_"):
+                        continue
+                    has_assert = False
+                    for sub in ast.walk(node):
+                        if isinstance(sub, ast.Assert):
+                            has_assert = True
+                            if isinstance(sub.test, ast.Constant) and sub.test.value is True:
+                                test_findings.append(
+                                    {
+                                        "severity": "HIGH",
+                                        "code": "TEST-TAUTOLOGY",
+                                        "file": rel_tf,
+                                        "line": sub.lineno,
+                                        "detail": f"{node.name}: aserción tautológica 'assert True'",
+                                    }
+                                )
+                        elif isinstance(sub, ast.Call):
+                            cname = _ast_call_name(sub.func)
+                            if cname.startswith("assert") or cname in ("fail", "raises"):
+                                has_assert = True
+                            if cname == "assertTrue" and len(sub.args) == 1 and isinstance(sub.args[0], ast.Constant) and sub.args[0].value is True:
+                                test_findings.append(
+                                    {
+                                        "severity": "HIGH",
+                                        "code": "TEST-TAUTOLOGY",
+                                        "file": rel_tf,
+                                        "line": sub.lineno,
+                                        "detail": f"{node.name}: aserción tautológica 'assertTrue(True)'",
+                                    }
+                                )
+                            elif cname == "assertFalse" and len(sub.args) == 1 and isinstance(sub.args[0], ast.Constant) and sub.args[0].value is False:
+                                test_findings.append(
+                                    {
+                                        "severity": "HIGH",
+                                        "code": "TEST-TAUTOLOGY",
+                                        "file": rel_tf,
+                                        "line": sub.lineno,
+                                        "detail": f"{node.name}: aserción tautológica 'assertFalse(False)'",
+                                    }
+                                )
+                            elif (
+                                cname == "assertEqual"
+                                and len(sub.args) == 2
+                                and isinstance(sub.args[0], ast.Constant)
+                                and isinstance(sub.args[1], ast.Constant)
+                                and sub.args[0].value == sub.args[1].value
+                            ):
+                                test_findings.append(
+                                    {
+                                        "severity": "HIGH",
+                                        "code": "TEST-TAUTOLOGY",
+                                        "file": rel_tf,
+                                        "line": sub.lineno,
+                                        "detail": f"{node.name}: aserción tautológica 'assertEqual' sobre constantes idénticas",
+                                    }
+                                )
+                    if not has_assert:
+                        test_findings.append(
+                            {
+                                "severity": "MEDIUM",
+                                "code": "TEST-NO-ASSERTION",
+                                "file": rel_tf,
+                                "line": node.lineno,
+                                "detail": f"Test '{node.name}' sin aserciones detectables",
+                            }
+                        )
+                    for dec in node.decorator_list:
+                        if isinstance(dec, ast.Call) and _ast_call_name(dec.func) == "skip":
+                            if not dec.args or (isinstance(dec.args[0], ast.Constant) and not str(dec.args[0].value).strip()):
+                                test_findings.append(
+                                    {
+                                        "severity": "LOW",
+                                        "code": "TEST-SKIP-NO-REASON",
+                                        "file": rel_tf,
+                                        "line": dec.lineno,
+                                        "detail": f"Test '{node.name}' omitido sin motivo",
+                                    }
+                                )
+            else:
+                for lineno, line in enumerate(tf.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+                    if re.search(
+                        r"\bassertTrue\s*\(\s*true\s*\)|\bassertFalse\s*\(\s*false\s*\)|expect\s*\(\s*true\s*\)\.toBe\s*\(\s*true\s*\)",
+                        line,
+                    ):
+                        test_findings.append(
+                            {
+                                "severity": "HIGH",
+                                "code": "TEST-TAUTOLOGY",
+                                "file": rel_tf,
+                                "line": lineno,
+                                "detail": "Aserción tautológica detectada",
+                            }
+                        )
+                    elif re.match(r"^\s*@Disabled(?:\(\s*\"\"\s*\))?\s*$", line):
+                        test_findings.append(
+                            {
+                                "severity": "LOW",
+                                "code": "TEST-SKIP-NO-REASON",
+                                "file": rel_tf,
+                                "line": lineno,
+                                "detail": "Test deshabilitado (@Disabled) sin motivo",
+                            }
+                        )
+
+    all_findings = [*spec_findings, *test_findings]
+    summary = {
+        "high": sum(1 for f in all_findings if f["severity"] == "HIGH"),
+        "medium": sum(1 for f in all_findings if f["severity"] == "MEDIUM"),
+        "low": sum(1 for f in all_findings if f["severity"] == "LOW"),
+    }
+    return {
+        "lint_version": "1.0",
+        "spec_findings": spec_findings,
+        "test_findings": test_findings,
+        "summary": summary,
+    }
+
+
+def format_lint_markdown(res: dict[str, object]) -> str:
+    summary = res["summary"]  # type: ignore[assignment]
+    lines = [
+        "# Auditoría estática R-SDD (`rsdd lint`)",
+        "",
+        f"- Resumen: HIGH={summary['high']}, MEDIUM={summary['medium']}, LOW={summary['low']}",
+        "",
+    ]
+    all_items = [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
+    if not all_items:
+        lines.append("- Sin hallazgos.")
+    else:
+        for item in all_items:
+            lines.append(
+                f"- [{item['severity']}] {item['code']} `{item['file']}:{item['line']}` — {item['detail']}"
+            )
+    return "\n".join(lines)
+
+
+def _match_scope_pattern(rel_path: str, pattern: str) -> bool:
+    norm_path = rel_path.replace("\\", "/").lstrip("./")
+    norm_pat = pattern.replace("\\", "/").lstrip("./")
+    if norm_pat.endswith("/"):
+        return norm_path.startswith(norm_pat)
+    if norm_pat.endswith("/**"):
+        prefix = norm_pat[:-3]
+        return norm_path == prefix or norm_path.startswith(prefix + "/")
+    return fnmatch.fnmatch(norm_path, norm_pat)
+
+
+def check_diff_scope(
+    spec_dir: Path,
+    change_id: str,
+    *,
+    base: str = "",
+    head: str = "HEAD",
+    files: list[str] | None = None,
+) -> dict[str, object]:
+    """Verifica determinísticamente si los archivos tocados respetan scope y solo lectura."""
+    manifest = export_change_manifest(spec_dir, change_id)
+    scope = manifest["scope"]  # type: ignore[assignment]
+    allowed: list[str] = list(scope.get("allowed_paths", []))  # type: ignore[call-overload]
+    read_only: list[str] = list(scope.get("read_only_contracts", []))  # type: ignore[call-overload]
+
+    checked_files: list[str] = []
+    if files is not None:
+        checked_files = [f.replace("\\", "/").strip() for f in files if f.strip()]
+    else:
+        repo_root = spec_dir.parent
+        try:
+            if base:
+                cmd = ["git", "-C", str(repo_root), "diff", "--name-only", f"{base}..{head}"]
+                out = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=5)
+                if out.returncode == 0:
+                    checked_files = [l.strip().replace("\\", "/") for l in out.stdout.splitlines() if l.strip()]
+            else:
+                out = subprocess.run(
+                    ["git", "-C", str(repo_root), "status", "--porcelain"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=5,
+                )
+                if out.returncode == 0:
+                    for raw in out.stdout.splitlines():
+                        if len(raw) > 3:
+                            path_part = raw[3:].split(" -> ")[-1].strip().strip('"').replace("\\", "/")
+                            if path_part:
+                                checked_files.append(path_part)
+        except (OSError, subprocess.SubprocessError):
+            checked_files = []
+
+    violations: list[dict[str, str]] = []
+    for fpath in checked_files:
+        if fpath.startswith("spec/archive/"):
+            violations.append({"file": fpath, "reason": "Prohibido modificar spec/archive/ (solo lectura)"})
+            continue
+        if any(_match_scope_pattern(fpath, pat) for pat in read_only):
+            violations.append({"file": fpath, "reason": "Modifica contrato de solo lectura (scope.read_only_contracts)"})
+            continue
+        if allowed and not any(_match_scope_pattern(fpath, pat) for pat in allowed):
+            violations.append({"file": fpath, "reason": "Archivo fuera de scope.allowed_paths"})
+
+    return {
+        "compliant": len(violations) == 0,
+        "change_id": change_id,
+        "checked_files": checked_files,
+        "violations": violations,
+    }
+
+
+ADVERSARIAL_REVIEW_QUESTIONS = [
+    "¿Existe algún comportamiento implementado que no esté respaldado por un requisito o escenario en los deltas?",
+    "¿Alguno de los tests añadidos podría pasar en verde aunque el requisito real falle (verde falso o mock excesivo)?",
+    "¿Se respetaron `scope.allowed_paths`, `scope.read_only_contracts` y la prohibición de editar `spec/archive/`?",
+    "¿Apareció algún riesgo no declarado (`B=2`, `E=2`, seguridad, migración) que exija reescalado?",
+    "¿Cumple el cambio todas las reglas OBLIGATORIO de `spec/CONSTITUTION.md`?",
+]
+
+
+def build_review_pack(
+    spec_dir: Path,
+    change_id: str,
+    *,
+    base: str = "",
+    head: str = "HEAD",
+    files: list[str] | None = None,
+) -> dict[str, object]:
+    """Compila paquete adversarial de contexto limpio para Capa 3 (revisión independiente)."""
+    manifest = export_change_manifest(spec_dir, change_id)
+    const_rules: list[str] = []
+    const_file = spec_dir / "CONSTITUTION.md"
+    if const_file.is_file():
+        in_obligatorio = False
+        for line in rsdd_check.read(const_file).splitlines():
+            st = line.strip()
+            if st.startswith("### OBLIGATORIO"):
+                in_obligatorio = True
+                continue
+            if st.startswith("### ") or st.startswith("## "):
+                in_obligatorio = False
+                continue
+            if in_obligatorio and st.startswith("- "):
+                const_rules.append(st[2:].strip())
+
+    checklist: list[dict[str, str]] = []
+    domains = manifest["domains"]  # type: ignore[assignment]
+    for dom, ddata in domains.items():  # type: ignore[union-attr]
+        for item in ddata.get("added", []):
+            checklist.append({"id": str(item["id"]), "kind": f"ADDED ({dom})", "detail": str(item["title"]), "verdict": "PENDING"})
+        for item in ddata.get("modified", []):
+            checklist.append({"id": str(item["id"]), "kind": f"MODIFIED ({dom})", "detail": str(item["title"]), "verdict": "PENDING"})
+        for item in ddata.get("removed", []):
+            checklist.append({"id": str(item["id"]), "kind": f"REMOVED ({dom})", "detail": str(item.get("reason", "")), "verdict": "PENDING"})
+    for idx, crit in enumerate(manifest.get("acceptance_criteria", []), start=1):  # type: ignore[arg-type]
+        checklist.append({"id": f"AC-{idx:02d}", "kind": "Criterio de aceptación", "detail": str(crit).splitlines()[0], "verdict": "PENDING"})
+
+    eff_base = base or str(manifest.get("git_base") or "")
+    diff_hash = _compute_diff_hash(spec_dir.parent, eff_base, head) if eff_base else "N/A"
+    scope_check = check_diff_scope(spec_dir, change_id, base=base, head=head, files=files)
+
+    return {
+        "review_pack_version": "1.0",
+        "change_id": change_id,
+        "level": manifest["level"],
+        "objective": manifest["objective"],
+        "scope": manifest["scope"],
+        "out_of_scope": manifest["out_of_scope"],
+        "diff_hash": diff_hash,
+        "scope_check": scope_check,
+        "constitution_rules": const_rules,
+        "checklist": checklist,
+        "adversarial_questions": list(ADVERSARIAL_REVIEW_QUESTIONS),
+    }
+
+
+def format_review_pack_markdown(pack: dict[str, object]) -> str:
+    sc = pack["scope_check"]  # type: ignore[assignment]
+    lines = [
+        f"# REVIEW PACK (Capa 3 — Contexto limpio) — `{pack['change_id']}`",
+        "",
+        f"- **Nivel**: {pack['level']}",
+        f"- **Diff hash**: {pack['diff_hash']}",
+        f"- **Control de alcance (`check-scope`)**: {'CONFORME' if sc['compliant'] else 'VIOLACIONES DETECTADAS'}",
+        "",
+        "## 1. Objetivo y fuera de alcance",
+        "",
+        str(pack["objective"] or "Sin objetivo."),
+        "",
+        "### Fuera de alcance",
+        "",
+        *([f"- {x}" for x in pack["out_of_scope"]] or ["- No especificado."]),  # type: ignore[union-attr]
+        "",
+        "## 2. Reglas obligatorias de `CONSTITUTION.md`",
+        "",
+        *([f"- {r}" for r in pack["constitution_rules"]] or ["- Ninguna."]),  # type: ignore[union-attr]
+        "",
+        "## 3. Checklist criterio por criterio",
+        "",
+        "| ID | Tipo | Detalle | Veredicto (`PASS`/`FAIL`) | Evidencia |",
+        "|---|---|---|---|---|",
+    ]
+    for row in pack["checklist"]:  # type: ignore[attr-defined]
+        lines.append(f"| {row['id']} | {row['kind']} | {row['detail']} | {row['verdict']} | |")
+    lines.extend(["", "## 4. Preguntas adversariales obligatorias", ""])
+    for idx, q in enumerate(pack["adversarial_questions"], start=1):  # type: ignore[arg-type]
+        lines.append(f"{idx}. {q}")
     return "\n".join(lines)
