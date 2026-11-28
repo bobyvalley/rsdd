@@ -23,7 +23,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/) y un **ejemplo ejecutable con código y tests reales** en [`/examples/todo-api`](examples/todo-api/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.5.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+Estado: `v1.5.1` — estable (`Core`, contratos `Runtime-Compliant`, motor
 determinista, concurrencia, métricas, adaptadores IDE, `rsdd lint`/`review`,
 ejemplo ejecutable `examples/todo-api/` y empaquetado PyPI). La metodología
 evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como cambios
@@ -114,7 +114,9 @@ Detalle: [`docs/05-verificacion.md`](docs/05-verificacion.md) y
 │   ├── delivery/           Brief, PRD, arquitectura y troceado Nivel 3 (Markdown)
 │   ├── toolkit/            Flujos conversacionales, CLI ligera y GitHub Action
 │   └── studio/             UI local opcional (local-first, cero dependencias)
-├── examples/minimal/       Ejemplo completo de proyecto con R-SDD
+├── examples/               Ejemplos de proyecto con R-SDD
+│   ├── minimal/            Ejemplo mínimo de estructura y artefactos
+│   └── todo-api/           Ejemplo ejecutable con código, tests y cierre completo
 ├── scripts/                Inicializador y validador de estructura
 ├── spec/                   Especificación normativa de R-SDD (dogfooding)
 │   ├── CONSTITUTION.md
@@ -281,6 +283,17 @@ Plantillas, documentación en inglés y packs opcionales:
   congelados (`runtime-conformance.md 1.0.0` y suite `contracts/conformance/`),
   empaquetado CLI sin dependencias (`pyproject.toml`, `rsdd --version`) y guías
   de adopción brownfield y migración.
+- `v1.1.0` — Concurrencia multi-PR: `rsdd state sync [--check]` y detección de
+  colisiones de deltas entre cambios activos simultáneos.
+- `v1.2.0` — Métricas ejecutables de verificación (`VER-R07`): `rsdd metrics`
+  (tamaño medio, tasa de reescalado, cobertura y hallazgos desde `/spec`).
+- `v1.3.0` — Adaptadores IDE/agentes (`rsdd init --adapter` para Claude, Cursor,
+  Copilot y Antigravity) y documentación completa en inglés (`docs/en/`).
+- `v1.4.0` — Calidad semántica y revisión independiente (`VER-R12`): `rsdd lint`
+  (heurísticas en specs y auditoría AST de tests), `rsdd review check-scope` y
+  `rsdd review pack`.
+- `v1.5.0` — Ejemplo ejecutable con código y tests reales (`examples/todo-api/`)
+  y empaquetado + publicación automatizada de `rsdd-cli` en PyPI vía OIDC.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

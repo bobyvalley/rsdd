@@ -10,6 +10,14 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.5.1] — 2026-11-28
+
+### Corregido
+
+- Actualizado `README.md` con `examples/todo-api/` en el árbol de estructura y
+  el resumen de versiones `v1.1.0`–`v1.5.0` en la sección *Estado y hoja de
+  ruta* (coherente con el paquete `rsdd-cli` en PyPI).
+
 ## [1.5.0] — 2026-11-28
 
 ### Añadido
