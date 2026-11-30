@@ -154,6 +154,7 @@ class RsddCliTests(unittest.TestCase):
                         "|---|---|---|",
                         "| AUTH-R01 | `unittest` | OK |",
                         "## 5. Revisión independiente",
+                        "- Revisor: revisor-independiente.",
                         "- Resultado: aprobado",
                         "## 6. Decisiones y supuestos",
                         "| ID | Supuesto | Riesgo | Evidencia | Disposición |",
@@ -323,6 +324,39 @@ class RsddCliTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc_scope, 0)
+
+        out_drift = io.StringIO()
+        with redirect_stdout(out_drift):
+            rc_drift = rsdd.main(
+                [
+                    "review",
+                    "check-scope",
+                    "014-calidad-semantica-y-revision",
+                    "--spec-dir",
+                    str(REPO_ROOT / "spec"),
+                    "--files",
+                    "spec/specs/verificacion/spec.md",
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc_drift, 1)
+        drift_data = json.loads(out_drift.getvalue())
+        self.assertEqual(drift_data["violations"][0]["code"], "SPEC-DRIFT-DURING-BUILD")
+
+        with redirect_stdout(io.StringIO()):
+            rc_drift_ok = rsdd.main(
+                [
+                    "review",
+                    "check-scope",
+                    "014-calidad-semantica-y-revision",
+                    "--spec-dir",
+                    str(REPO_ROOT / "spec"),
+                    "--files",
+                    "spec/specs/verificacion/spec.md",
+                    "--allow-spec-drift",
+                ]
+            )
+        self.assertEqual(rc_drift_ok, 0)
 
         with tempfile.TemporaryDirectory() as tmp:
             pack_path = Path(tmp) / "review-pack.md"

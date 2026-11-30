@@ -528,6 +528,43 @@ class RsddCheckTests(unittest.TestCase):
                 report.warnings,
             )
 
+    def test_evidence_rejects_gate_without_command_or_failed_when_merged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ev = root / "evidence.md"
+            content = (
+                VALID_EVIDENCE.format(
+                    matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"
+                )
+                .replace("- Cambio: `001-demo`", "- Cambio: `001-demo`\n- Responsable: agente-dev.")
+                .replace("- Resultado: aprobado", "- Revisor: agente-revisor.\n- Resultado: aprobado")
+                .replace(
+                    "| Tests | `python -m unittest` | OK |",
+                    "| Tests | `N/A` | OK |\n| Lint | `ruff check` | FAIL (exit=1) |",
+                )
+            )
+            ev.write_text(content, encoding="utf-8")
+            report = rsdd_check.Report()
+            rsdd_check.validate_evidence_file(ev, "001/evidence.md", report, check_pending=True)
+            self.assertTrue(any("sin comando ejecutable" in e for e in report.errors), report.errors)
+            self.assertTrue(any("fallida" in e for e in report.errors), report.errors)
+
+    def test_evidence_rejects_self_review_same_owner_and_reviewer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ev = root / "evidence.md"
+            content = (
+                VALID_EVIDENCE.format(
+                    matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| AUTH-R01 | `unittest` | OK |"
+                )
+                .replace("- Cambio: `001-demo`", "- Cambio: `001-demo`\n- Responsable: agente-dev.")
+                .replace("- Resultado: aprobado", "- Revisor: `agente-dev`.\n- Resultado: aprobado")
+            )
+            ev.write_text(content, encoding="utf-8")
+            report = rsdd_check.Report()
+            rsdd_check.validate_evidence_file(ev, "001/evidence.md", report, check_pending=True)
+            self.assertTrue(any("autorrevisión detectada (INV-05)" in e for e in report.errors), report.errors)
+
 
 if __name__ == "__main__":
     unittest.main()

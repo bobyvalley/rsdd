@@ -87,8 +87,9 @@ Entrada estructurada que un runtime entrega para generar
 {
   "base": "e492bf5",
   "head": "abc1234",
+  "implementer": "agente-implementador",
   "gates": [
-    { "name": "Tests", "command": "python -m unittest", "result": "OK — 12 tests" }
+    { "name": "Tests", "command": "python -m unittest", "result": "OK — 12 tests", "exit_code": 0 }
   ],
   "matrix": [
     { "criterion": "AUTH-R04", "verification": "unittest", "evidence": "test_lockout OK" }
@@ -122,9 +123,13 @@ Entrada estructurada que un runtime entrega para generar
 
 El campo `"tasks"` es opcional: si se proporciona, `evidence build` actualiza
 los checkboxes (`[x]` para `DONE`/`DONE_WITH_CONCERNS`) y el campo `Estado:` en
-`spec/changes/<id>/tasks.md`. Si `observed_risk` produce un nivel mayor que el
-declarado en `proposal.md`, `evidence build` genera `evidence.md` marcando
-reescalado obligatorio y devuelve código de salida `2`.
+`spec/changes/<id>/tasks.md`. Los campos `"implementer"` (por defecto
+`"runtime / agente ejecutor"`) y `"exit_code"` (en cada objeto de `gates[]`)
+son también opcionales: si `"implementer"` coincide con `review.reviewer`
+(`INV-05`) o una puerta carece de comando ejecutable, `evidence build` falla
+con código `1`. Si `observed_risk` produce un nivel mayor que el declarado en
+`proposal.md`, `evidence build` genera `evidence.md` marcando reescalado
+obligatorio y devuelve código de salida `2`.
 
 ---
 
@@ -138,6 +143,7 @@ Compilación JSON de solo lectura opcional para runtimes externos y CI
 {
   "schema_version": "1.3",
   "change_id": "001-ejemplo",
+  "implementer": "agente-implementador",
   "evidence_path": "spec/changes/001-ejemplo/evidence.md",
   "date": "2026-11-27",
   "base": "e492bf5",

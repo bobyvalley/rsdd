@@ -195,6 +195,12 @@ python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
   numérico y tests con verde falso (tautologías o funciones Python sin
   aserciones vía `ast`).
 - `rsdd review check-scope` valida el diff frente a `allowed_paths`,
-  `read_only_contracts` y solo lectura en `spec/archive/`.
+  `read_only_contracts`, solo lectura en `spec/archive/` y deriva de spec
+  durante implementación (`SPEC-DRIFT-DURING-BUILD`, con escape explícito
+  `--allow-spec-drift` para cierre).
 - `rsdd review pack` compila un contexto limpio con checklist criterio por
-  criterio y preguntas adversariales, pero **no sustituye** el juicio de Capa 3.
+  criterio y 6 preguntas adversariales (incluyendo la **regla de falsabilidad**),
+  pero **no sustituye** el juicio de Capa 3.
+- `rsdd_check.py`, `evidence build` y `rsdd conformance` comprueban además que
+  cada puerta declarada tenga comando y resultado verificable sin fallo, y que
+  `Responsable` y `Revisor` no sean idénticos (`INV-05`).

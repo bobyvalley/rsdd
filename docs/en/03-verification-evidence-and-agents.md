@@ -43,14 +43,20 @@ sections:
 - **Role separation**: in multi-agent setups, the implementer never edits specs
   or acceptance tests, and the reviewer operates in a clean read-only context.
 
-### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`)
+### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`–`v1.6.0`)
 
 `Toolkit` adds read-only helpers to raise the deterministic floor without
-replacing Layer 3 human/independent review (`VER-R12`):
+replacing Layer 3 human/independent review (`VER-R12`, `VER-R08`):
 
 - `rsdd lint`: flags trivial/ambiguous scenarios and fake-green tests (tautologies
   and assertion-free Python tests via `ast`).
 - `rsdd review check-scope <id>`: verifies diffs against `allowed_paths`,
-  `read_only_contracts`, and read-only `spec/archive/`.
+  `read_only_contracts`, read-only `spec/archive/`, and spec drift during
+  implementation (`SPEC-DRIFT-DURING-BUILD`, overrideable only with
+  `--allow-spec-drift`).
 - `rsdd review pack <id>`: compiles a clean-context review package with an
-  acceptance checklist and adversarial questions.
+  acceptance checklist and 6 adversarial questions (including **falsifiability**:
+  a criterion that cannot fail under a reproducible condition is invalid).
+- `rsdd_check.py`, `evidence build`, and `rsdd conformance` also reject gates
+  declared without executable command/passing result and self-reviews where
+  implementer equals reviewer (`INV-05`).

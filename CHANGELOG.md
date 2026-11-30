@@ -10,6 +10,32 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.6.0] — 2026-11-30
+
+### Añadido
+
+- **Checks deterministas contra antipatrones (`VER-R08`, `VER-R12`)**:
+  - `scripts/rsdd_check.py`: exige tabla de `Puertas deterministas` con
+    comando ejecutable y resultado sin fallo cuando `check_pending=True`, y
+    rechaza autorrevisión cuando `Responsable` y `Revisor` son idénticos
+    (`INV-05`).
+  - `packs/toolkit/cli/rsdd_engine.py` (`evidence build`): añade campos
+    opcionales `implementer` (`Esquema B`/`C`, manteniendo `schema_version`
+    `"1.3"`) y `exit_code` en `gates[]`, rechazando puertas sin comando o
+    autorrevisión (`implementer == review.reviewer`).
+  - `rsdd review check-scope`: detecta deriva de spec durante BUILD
+    (`SPEC-DRIFT-DURING-BUILD` si el diff toca `spec/specs/` o
+    `proposal.md`/`design.md`/deltas aprobados), añade el flag explícito
+    `--allow-spec-drift` y emite código máquina-legible en cada violación.
+  - **Regla de falsabilidad**: incorporada en `docs/08-antipatrones.md` (junto
+    al nuevo antipatrón `#19. Deriva de spec durante la implementación`),
+    `docs/12-evidencia-ejecutable.md`, `docs/05-verificacion.md`,
+    `docs/en/03-verification-evidence-and-agents.md`, `templates/evidence.md` y
+    como 6.ª pregunta adversarial en `rsdd review pack`.
+- Limpieza de 4 tests duplicados en `packs/toolkit/cli/test_rsdd_engine.py` y
+  nuevos tests en `test_rsdd_check.py`, `test_rsdd_engine.py` y
+  `test_rsdd_cli.py`.
+
 ## [1.5.1] — 2026-11-28
 
 ### Corregido

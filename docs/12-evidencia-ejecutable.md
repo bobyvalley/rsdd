@@ -63,9 +63,14 @@ Cada criterio o escenario tiene al menos una fila:
 
 Reglas:
 
+- **Regla de falsabilidad**: un criterio de aceptación que no puede fallar no se
+  admite; todo criterio debe describir una condición observable bajo la cual
+  fallaría.
 - Ningún criterio sin verificación y evidencia.
 - Si no es automatizable, se documenta el procedimiento y la evidencia.
 - Un RNF crítico necesita medición o comprobación explícita.
+- En `## 3. Puertas deterministas`, cada fila debe declarar comando ejecutable
+  y resultado real sin fallo (código de salida `0`).
 
 ## 6. Hallazgos de revisión
 
@@ -76,7 +81,9 @@ Cada hallazgo tiene ID, severidad, criterio, evidencia y disposición:
 - `rejected`: sin evidencia suficiente para bloquear.
 
 Un hallazgo sin evidencia no bloquea. Dos hallazgos duplicados se agrupan. El
-revisor no implementa ni aprueba su propio trabajo.
+revisor no implementa ni aprueba su propio trabajo: `Responsable` y `Revisor`
+deben ser identidades distintas (`INV-05`, comprobado por `rsdd_check.py`,
+`evidence build` y `rsdd conformance`).
 
 ## 7. Riesgo observado
 

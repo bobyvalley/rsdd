@@ -55,7 +55,9 @@ por fase.
 **Consecuencia.** No se puede verificar; la aceptación es subjetiva.
 
 **Corrección.** Métricas concretas: p95, tasa de error, tiempo de tarea,
-cobertura de escenarios.
+cobertura de escenarios. Aplica la **regla de falsabilidad**: *un criterio de
+aceptación que no puede fallar bajo una condición concreta y reproducible no se
+admite*.
 
 ## 7. Autoaprobación del agente
 
@@ -64,7 +66,9 @@ el PR.
 
 **Consecuencia.** Verde falso y riesgo no detectado.
 
-**Corrección.** Separación de roles y revisión independiente.
+**Corrección.** Separación de roles y revisión independiente (`INV-05`). El
+validador (`rsdd_check.py`), `evidence build` y `rsdd conformance` rechazan
+expedientes donde `Responsable` y `Revisor` sean idénticos.
 
 ## 8. Rellenar huecos de producto
 
@@ -110,12 +114,15 @@ comportamiento actualiza ambas capas en el mismo PR.
 
 ## 13. Puertas deterministas decorativas
 
-**Síntoma.** CI en rojo pero se mergea "porque es urgente".
+**Síntoma.** CI en rojo, puertas declaradas sin comando verificable o mergeado
+"porque es urgente".
 
 **Consecuencia.** Las puertas dejan de proteger y el equipo pierde confianza.
 
 **Corrección.** Si una puerta no puede cumplirse, se documenta la excepción y se
-corrige en un plazo. No se ignora en silencio.
+corrige en un plazo. En Nivel 2+, cada fila de `Puertas deterministas` en
+`evidence.md` exige comando ejecutable y resultado sin fallo (`rsdd_check.py`,
+`close-check`, `conformance`).
 
 ## 14. Revisión contra preferencias
 
@@ -161,6 +168,18 @@ cerrados a tiempo, claridad de las specs.
 **Consecuencia.** Errores plausibles y difíciles de detectar.
 
 **Corrección.** Puertas deterministas + revisión humana de lo irreversible.
+
+## 19. Deriva de spec durante la implementación
+
+**Síntoma.** Durante la fase de código (`BUILD`), el implementador edita
+`spec/specs/` o `proposal.md`/`design.md`/deltas aprobados para ajustar la spec
+a lo que terminó programando.
+
+**Consecuencia.** Verde falso y pérdida silenciosa del contrato aprobado.
+
+**Corrección.** Si cambia el alcance o un requisito, detente, reescala y pide
+nueva aprobación antes de tocar código. Verificado determinísticamente con
+`rsdd review check-scope <id>` (`SPEC-DRIFT-DURING-BUILD`).
 
 ---
 

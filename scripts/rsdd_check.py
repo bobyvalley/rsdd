@@ -70,19 +70,47 @@ def section(text: str, title: str) -> str | None:
     return match.group(1) if match else None
 
 
-def has_markdown_table_rows(body: str | None) -> bool:
+def _extract_markdown_table_rows(body: str | None) -> list[list[str]]:
     if not body:
-        return False
+        return []
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     for idx, line in enumerate(lines):
         if TABLE_SEP.match(line) and idx > 0 and lines[idx - 1].startswith("|"):
-            data_rows = [
-                row
-                for row in lines[idx + 1 :]
-                if row.startswith("|") and not TABLE_SEP.match(row)
-            ]
-            return len(data_rows) > 0
-    return False
+            rows: list[list[str]] = []
+            for row in lines[idx + 1 :]:
+                if not row.startswith("|"):
+                    break
+                if TABLE_SEP.match(row):
+                    continue
+                cells = [c.strip() for c in row.strip("|").split("|")]
+                rows.append(cells)
+            return rows
+    return []
+
+
+def has_markdown_table_rows(body: str | None) -> bool:
+    return len(_extract_markdown_table_rows(body)) > 0
+
+
+def _normalize_actor(value: str) -> str:
+    cleaned = value.strip().strip("` .")
+    return re.sub(r"\s+", " ", cleaned).lower()
+
+
+def _is_placeholder_value(value: str) -> bool:
+    norm = _normalize_actor(value)
+    if not norm:
+        return True
+    if (norm.startswith("[") and norm.endswith("]")) or (norm.startswith("<") and norm.endswith(">")):
+        return True
+    return norm in {"n/a", "na", "-", "—", "tbd", "todo", "pendiente", "ninguno", "none"}
+
+
+def _extract_bullet_field(body: str | None, field_name: str) -> str:
+    if not body:
+        return ""
+    m = re.search(rf"^\s*-\s*{re.escape(field_name)}:\s*(.+)$", body, re.MULTILINE)
+    return m.group(1).strip() if m else ""
 
 
 def check_base(spec_dir: Path, root: Path, report: Report) -> None:
@@ -313,10 +341,60 @@ def validate_evidence_file(
         if heading not in evidence_text:
             report.error(f"{label}: falta la sección '{heading}'")
 
+    gates_sec = section(evidence_text, "Puertas deterministas")
+    if not has_markdown_table_rows(gates_sec):
+        report.error(
+            f"{label}: 'Puertas deterministas' sin tabla ni filas verificables"
+        )
+    elif check_pending:
+        for cells in _extract_markdown_table_rows(gates_sec):
+            if len(cells) < 3:
+                report.error(f"{label}: fila incompleta en 'Puertas deterministas'")
+                continue
+            gate_name, cmd_raw, res_raw = cells[0], cells[1], cells[2]
+            cmd_clean = cmd_raw.strip().strip("`").strip()
+            if (
+                _is_placeholder_value(cmd_clean)
+                or "[comando]" in cmd_clean.lower()
+                or "pendiente" in cmd_clean.lower()
+            ):
+                report.error(
+                    f"{label}: compuerta '{gate_name}' declarada sin comando ejecutable verificable"
+                )
+            res_clean = res_raw.strip().strip("`").strip()
+            if _is_placeholder_value(res_clean) or "pendiente" in res_clean.lower():
+                report.error(
+                    f"{label}: compuerta '{gate_name}' sin resultado de ejecución verificable"
+                )
+            elif re.search(r"\bexit\s*=\s*([1-9]\d*)\b", res_clean, re.IGNORECASE) or re.match(
+                r"^(fail|fallo|error)\b", res_clean, re.IGNORECASE
+            ):
+                report.error(
+                    f"{label}: compuerta '{gate_name}' fallida ({res_clean}); no puede cerrarse como MERGED"
+                )
+
     matrix = section(evidence_text, "Matriz de aceptación")
     if not has_markdown_table_rows(matrix):
         report.error(
             f"{label}: 'Matriz de aceptación' sin tabla ni filas verificables"
+        )
+
+    owner = _extract_bullet_field(section(evidence_text, "Identidad del cambio"), "Responsable")
+    reviewer = _extract_bullet_field(section(evidence_text, "Revisión independiente"), "Revisor")
+    if check_pending and (
+        not reviewer or _is_placeholder_value(reviewer) or "[persona o agente" in reviewer.lower()
+    ):
+        report.error(f"{label}: 'Revisor' sin especificar en 'Revisión independiente'")
+    if (
+        owner
+        and reviewer
+        and not _is_placeholder_value(owner)
+        and not _is_placeholder_value(reviewer)
+        and _normalize_actor(owner) == _normalize_actor(reviewer)
+        and _normalize_actor(owner)
+    ):
+        report.error(
+            f"{label}: autorrevisión detectada (INV-05): Responsable y Revisor son idénticos ('{reviewer}')"
         )
 
     if check_pending and (

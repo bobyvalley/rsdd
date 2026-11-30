@@ -878,10 +878,27 @@ def build_evidence_with_summary(
     diff_hash_line = _compute_diff_hash(spec_dir.parent, base, head)
 
     gates = results.get("gates") or []
-    gate_rows = [
-        f"| {g.get('name', 'Puerta')} | `{g.get('command', 'N/A')}` | {g.get('result', 'OK')} |"
-        for g in gates if isinstance(g, dict)
-    ] or ["| Validación | `python scripts/rsdd_check.py --spec-dir spec --strict` | OK |"]
+    gate_rows: list[str] = []
+    for g in gates:
+        if not isinstance(g, dict):
+            continue
+        g_name = g.get("name", "Puerta")
+        g_cmd = str(g.get("command", "")).strip()
+        if not g_cmd or g_cmd.lower() in ("n/a", "na", "none", "-", "—", "[comando]"):
+            raise ValueError(f"Compuerta '{g_name}' sin comando ejecutable verificable")
+        g_res = str(g.get("result", "")).strip()
+        g_exit = g.get("exit_code")
+        if g_exit is not None:
+            exit_int = int(g_exit)
+            if not g_res:
+                g_res = f"OK (exit={exit_int})" if exit_int == 0 else f"FAIL (exit={exit_int})"
+            elif "exit" not in g_res.lower():
+                g_res = f"{g_res} (exit={exit_int})"
+        if not g_res:
+            g_res = "OK"
+        gate_rows.append(f"| {g_name} | `{g_cmd}` | {g_res} |")
+    if not gate_rows:
+        gate_rows = ["| Validación | `python scripts/rsdd_check.py --spec-dir spec --strict` | OK |"]
 
     matrix = results.get("matrix") or []
     matrix_rows = [
@@ -889,8 +906,15 @@ def build_evidence_with_summary(
         for m in matrix if isinstance(m, dict)
     ] or ["| DOM-R01 | Ejecución automatizada | OK |"]
 
+    implementer = str(results.get("implementer") or results.get("owner") or "runtime / agente ejecutor").strip()
     review = results.get("review") or {}
-    reviewer = review.get("reviewer", "revisor-independiente") if isinstance(review, dict) else "revisor-independiente"
+    reviewer = str(review.get("reviewer", "revisor-independiente") if isinstance(review, dict) else "revisor-independiente").strip()
+    norm_impl = re.sub(r"\s+", " ", implementer.strip().strip("` .").lower())
+    norm_rev = re.sub(r"\s+", " ", reviewer.strip().strip("` .").lower())
+    if norm_impl and norm_rev and norm_impl == norm_rev:
+        raise ValueError(
+            f"Autorrevisión prohibida (INV-05): 'implementer' y 'review.reviewer' no pueden ser idénticos ('{reviewer}')"
+        )
     scope = review.get("scope", "spec, deltas, constitución, criterios y riesgos") if isinstance(review, dict) else "spec, deltas"
     res_txt = review.get("result", "aprobado") if isinstance(review, dict) else "aprobado"
     findings = review.get("findings", []) if isinstance(review, dict) else []
@@ -923,7 +947,7 @@ def build_evidence_with_summary(
             f"- Nivel declarado: {declared_level}.",
             f"- Specs afectadas: {', '.join(domains) or 'ninguna'}.",
             f"- Referencia de spec: deltas en `spec/changes/{change_id}/specs/`.",
-            "- Responsable: runtime / agente ejecutor.",
+            f"- Responsable: {implementer}.",
             f"- Fecha de cierre: {today}.",
             "",
             "## 2. Candidato congelado",
@@ -1002,6 +1026,7 @@ def build_evidence_with_summary(
     summary: dict[str, object] = {
         "schema_version": "1.3",
         "change_id": change_id,
+        "implementer": implementer,
         "evidence_path": rel_ev,
         "date": today,
         "base": base,
@@ -1543,6 +1568,18 @@ def _match_scope_pattern(rel_path: str, pattern: str) -> bool:
     return fnmatch.fnmatch(norm_path, norm_pat)
 
 
+def _is_spec_drift_path(rel_path: str, change_id: str) -> bool:
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    if norm.startswith("spec/specs/"):
+        return True
+    prefix = f"spec/changes/{change_id}/"
+    return (
+        norm == f"{prefix}proposal.md"
+        or norm == f"{prefix}design.md"
+        or norm.startswith(f"{prefix}specs/")
+    )
+
+
 def check_diff_scope(
     spec_dir: Path,
     change_id: str,
@@ -1550,6 +1587,7 @@ def check_diff_scope(
     base: str = "",
     head: str = "HEAD",
     files: list[str] | None = None,
+    allow_spec_drift: bool = False,
 ) -> dict[str, object]:
     """Verifica determinísticamente si los archivos tocados respetan scope y solo lectura."""
     manifest = export_change_manifest(spec_dir, change_id)
@@ -1588,13 +1626,32 @@ def check_diff_scope(
     violations: list[dict[str, str]] = []
     for fpath in checked_files:
         if fpath.startswith("spec/archive/"):
-            violations.append({"file": fpath, "reason": "Prohibido modificar spec/archive/ (solo lectura)"})
+            violations.append({
+                "code": "SPEC-ARCHIVE-READONLY",
+                "file": fpath,
+                "reason": "Prohibido modificar spec/archive/ (solo lectura)",
+            })
             continue
         if any(_match_scope_pattern(fpath, pat) for pat in read_only):
-            violations.append({"file": fpath, "reason": "Modifica contrato de solo lectura (scope.read_only_contracts)"})
+            violations.append({
+                "code": "CONTRACT-READONLY",
+                "file": fpath,
+                "reason": "Modifica contrato de solo lectura (scope.read_only_contracts)",
+            })
+            continue
+        if not allow_spec_drift and _is_spec_drift_path(fpath, change_id):
+            violations.append({
+                "code": "SPEC-DRIFT-DURING-BUILD",
+                "file": fpath,
+                "reason": "Deriva de spec durante implementación: prohibido alterar spec/specs/ o proposal/design/deltas aprobados sin reescalado",
+            })
             continue
         if allowed and not any(_match_scope_pattern(fpath, pat) for pat in allowed):
-            violations.append({"file": fpath, "reason": "Archivo fuera de scope.allowed_paths"})
+            violations.append({
+                "code": "OUT-OF-SCOPE",
+                "file": fpath,
+                "reason": "Archivo fuera de scope.allowed_paths",
+            })
 
     return {
         "compliant": len(violations) == 0,
@@ -1610,6 +1667,7 @@ ADVERSARIAL_REVIEW_QUESTIONS = [
     "¿Se respetaron `scope.allowed_paths`, `scope.read_only_contracts` y la prohibición de editar `spec/archive/`?",
     "¿Apareció algún riesgo no declarado (`B=2`, `E=2`, seguridad, migración) que exija reescalado?",
     "¿Cumple el cambio todas las reglas OBLIGATORIO de `spec/CONSTITUTION.md`?",
+    "¿Puede fallar cada criterio de aceptación bajo una condición concreta y reproducible (regla de falsabilidad), o existe algún criterio o check decorativo que nunca podría fallar?",
 ]
 
 

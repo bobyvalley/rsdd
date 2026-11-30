@@ -1,9 +1,9 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-11-28 por rsdd state sync
-Última sincronización de specs: 2026-11-28 (015-ejemplo-ejecutable-y-pypi)
+Última actualización: 2026-11-30 por rsdd state sync
+Última sincronización de specs: 2026-11-30 (016-checks-antipatrones-y-falsabilidad)
 Modo de trabajo: Secuencial
-Fase actual (ROADMAP): v1.5.0 — Hoja de ruta 1.x completada (Fases 1 a 10 DONE)
+Fase actual (ROADMAP): v1.6.0 — Fases 1 a 11 DONE
 
 ## 1. Cambios activos
 
@@ -11,10 +11,11 @@ Fase actual (ROADMAP): v1.5.0 — Hoja de ruta 1.x completada (Fases 1 a 10 DONE
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi`, `016-checks-antipatrones-y-falsabilidad` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-11-30: archivado cambio `016-checks-antipatrones-y-falsabilidad` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `015-ejemplo-ejecutable-y-pypi` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `014-calidad-semantica-y-revision` vía `rsdd change archive`.
 - 2026-11-28: archivado cambio `013-adaptadores-ide-y-docs-en` vía `rsdd change archive`.

@@ -109,6 +109,17 @@
 - Cambios incluidos:
   - [x] `015-ejemplo-ejecutable-y-pypi` (Nivel 2)
 
+## Fase 11: `v1.6.0` — Checks deterministas de antipatrones y regla de falsabilidad
+
+- Objetivo verificable: checks ejecutables de compuertas con comando y
+  resultado sin fallo, bloqueo de autorrevisión (`INV-05`), detección
+  `SPEC-DRIFT-DURING-BUILD` en `rsdd review check-scope` y regla explícita de
+  falsabilidad en docs y `rsdd review pack` (`VER-R08`, `VER-R12`).
+- Estado: DONE
+- Dependencias: Fase 10 completada.
+- Cambios incluidos:
+  - [x] `016-checks-antipatrones-y-falsabilidad` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

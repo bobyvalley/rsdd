@@ -41,8 +41,8 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | `python packs/toolkit/cli/rsdd.py state sync [--check] [--json]` | Reconstruye `## 1. Cambios activos` en `STATE.md` desde `changes/` y `archive/` |
 | `python packs/toolkit/cli/rsdd.py metrics [--json] [--out reporte.md]` | Calcula métricas de verificación (`VER-R07`) en modo solo lectura |
 | `python packs/toolkit/cli/rsdd.py lint [--strict] [--json]` | Audita ambigüedad en specs y verde falso en tests (`VER-R12`) |
-| `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug>` | Verifica archivos del diff frente a `scope` y solo lectura en `archive/` |
-| `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 |
+| `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug> [--allow-spec-drift]` | Verifica archivos del diff frente a `scope`, solo lectura en `archive/` y deriva de spec (`SPEC-DRIFT-DURING-BUILD`) |
+| `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 (6 preguntas, incl. falsabilidad) |
 
 Tests unitarios del CLI:
 

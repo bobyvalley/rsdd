@@ -24,12 +24,12 @@
 
 | Puerta | Comando | Resultado |
 |---|---|---|
-| Compilación / tipado | `[comando]` | [OK / fallo] |
-| Tests | `[comando]` | [OK / fallo] |
-| Lint | `[comando]` | [OK / fallo] |
-| Arquitectura | `[comando]` | [OK / fallo] |
-| Secretos | `[comando]` | [OK / fallo] |
-| Vulnerabilidades | `[comando]` | [OK / fallo] |
+| Compilación / tipado | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
+| Tests | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
+| Lint | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
+| Arquitectura | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
+| Secretos | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
+| Vulnerabilidades | `[comando]` | [OK (exit=0) / fallo (exit!=0)] |
 
 ## 4. Matriz de aceptación
 
@@ -40,7 +40,7 @@
 
 ## 5. Revisión independiente
 
-- Revisor: [persona o agente sin contexto de implementación].
+- Revisor: [persona o agente sin contexto de implementación (identidad distinta de Responsable, INV-05)].
 - Alcance: [spec, deltas, constitución, criterios, riesgos].
 - Hallazgos:
   - [H01] [severidad] [criterio]: [hallazgo, evidencia y disposición].

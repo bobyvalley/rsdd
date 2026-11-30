@@ -580,6 +580,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev_scope.add_argument("--base", default="")
     p_rev_scope.add_argument("--head", default="HEAD")
     p_rev_scope.add_argument("--files", default="", help="Lista separada por comas de archivos a comprobar")
+    p_rev_scope.add_argument(
+        "--allow-spec-drift",
+        action="store_true",
+        help="Permite cambios en spec/specs/ o proposal/design/deltas (solo para cierre o reescalado aprobado)",
+    )
     p_rev_scope.add_argument("--json", action="store_true")
 
     return parser
@@ -802,7 +807,12 @@ def main(argv: list[str] | None = None) -> int:
             files_list = [f.strip() for f in args.files.split(",") if f.strip()] if args.files else None
             try:
                 res = rsdd_engine.check_diff_scope(
-                    spec_dir, args.change_id, base=args.base, head=args.head, files=files_list
+                    spec_dir,
+                    args.change_id,
+                    base=args.base,
+                    head=args.head,
+                    files=files_list,
+                    allow_spec_drift=args.allow_spec_drift,
                 )
             except FileNotFoundError as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)
@@ -814,7 +824,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Scope OK ({args.change_id}): {len(res['checked_files'])} archivo(s) verificados.")
                 else:
                     for v in res["violations"]:  # type: ignore[attr-defined]
-                        print(f"  ERROR  {v['file']}: {v['reason']}")
+                        code = v.get("code", "SCOPE-VIOLATION")
+                        print(f"  ERROR  [{code}] {v['file']}: {v['reason']}")
             return 0 if res["compliant"] else 1
 
         if args.review_cmd == "pack":
