@@ -11,9 +11,12 @@
 Adopting R-SDD in an existing codebase with legacy documentation does **not**
 require rewriting everything from scratch:
 
-1. **Initialize `/spec`**: run `rsdd init --target . --profile standard` and
-   fill `spec/CONSTITUTION.md` with the deterministic gates (build, tests, lint)
-   that already pass in CI.
+1. **Detect stack & initialize `/spec`**: run `rsdd detect --root .` and
+   `rsdd init --target . --profile standard`, then fill `spec/CONSTITUTION.md`
+   with the real deterministic gates (build, tests, typecheck, lint) that pass
+   in CI. To adopt `rsdd lint` without failing on legacy test debt, freeze a
+   strict ratchet baseline (`rsdd lint --update-baseline spec/lint-baseline.json`
+   and enforce `--baseline spec/lint-baseline.json` in CI).
 2. **Archive raw legacy docs as baseline**: move scattered historical specs
    into `spec/archive/000-baseline/legacy/` with a short `log.md` marked
    `Estado final del cambio: MERGED`. Never mix unverified legacy notes into

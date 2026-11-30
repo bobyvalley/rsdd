@@ -557,6 +557,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_conf.add_argument("--change", required=True, help="ID del cambio a verificar")
     p_conf.add_argument("--spec-dir", default="spec")
     p_conf.add_argument("--root", default=".")
+    p_conf.add_argument(
+        "--verify-diff-hash",
+        action="store_true",
+        help="Recomputa y verifica el sha256 del candidato congelado en evidence.md",
+    )
     p_conf.add_argument("--json", action="store_true", help="Salida en formato JSON")
 
     p_status = sub.add_parser("status", help="Resumen rápido del estado de /spec")
@@ -579,7 +584,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_lint.add_argument("--root", default=".")
     p_lint.add_argument("--no-tests", action="store_true", help="Omite auditoría estática de tests")
     p_lint.add_argument("--strict", action="store_true", help="Falla ante cualquier hallazgo (por defecto solo HIGH)")
+    p_lint.add_argument("--baseline", default="", help="Archivo JSON baseline (trinquete): falla solo por hallazgos nuevos")
+    p_lint.add_argument("--update-baseline", default="", help="Crea o actualiza baseline JSON (se niega si subió deuda)")
     p_lint.add_argument("--json", action="store_true", help="Salida en formato JSON")
+
+    p_detect = sub.add_parser("detect", help="Detecta stack, linters, CI y puertas Capa 1 sugeridas")
+    p_detect.add_argument("--root", default=".", help="Raíz del repositorio a analizar")
+    p_detect.add_argument("--json", action="store_true", help="Salida en formato JSON")
 
     p_review = sub.add_parser("review", help="Herramientas deterministas de Capa 3 (VER-R12)")
     sub_review = p_review.add_subparsers(dest="review_cmd", required=True)
@@ -726,7 +737,12 @@ def main(argv: list[str] | None = None) -> int:
 
         spec_dir = Path(args.spec_dir).resolve()
         root = Path(args.root).resolve()
-        report = rsdd_engine.check_runtime_conformance(spec_dir, root, args.change)
+        report = rsdd_engine.check_runtime_conformance(
+            spec_dir,
+            root,
+            args.change,
+            verify_diff_hash=args.verify_diff_hash,
+        )
         compliant = len(report.errors) == 0
         if args.json:
             print(
@@ -806,6 +822,25 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.root).resolve(),
             check_tests=not args.no_tests,
         )
+        if args.update_baseline:
+            try:
+                upd = rsdd_engine.update_lint_baseline(res, Path(args.update_baseline))
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(upd, ensure_ascii=False, indent=2))
+            else:
+                print(f"Baseline actualizado ({upd['path']}): {upd['total']} hallazgo(s), {upd['resolved']} resuelto(s).")
+            return 0
+
+        if args.baseline:
+            try:
+                res = rsdd_engine.apply_lint_baseline(res, Path(args.baseline))
+            except (FileNotFoundError, OSError, ValueError, json.JSONDecodeError) as exc:
+                print(f"ERROR: {exc}", file=sys.stderr)
+                return 2
+
         if args.json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
@@ -816,6 +851,16 @@ def main(argv: list[str] | None = None) -> int:
         else:
             has_err = summary["high"] > 0
         return 1 if has_err else 0
+
+    if args.command == "detect":
+        import rsdd_engine  # noqa: E402
+
+        info = rsdd_engine.detect_stack(Path(args.root).resolve())
+        if args.json:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+        else:
+            print(rsdd_engine.format_detect_markdown(info))
+        return 0
 
     if args.command == "review":
         import rsdd_engine  # noqa: E402

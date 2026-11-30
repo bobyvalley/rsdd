@@ -450,6 +450,47 @@ class RsddCliTests(unittest.TestCase):
         self.assertEqual(rc_conf, 0)
         self.assertEqual(rc_lint, 0)
 
+    def test_detect_cli_and_lint_baseline_exit_codes(self) -> None:
+        import json
+
+        out_det = io.StringIO()
+        with redirect_stdout(out_det):
+            rc_det = rsdd.main(["detect", "--root", str(REPO_ROOT), "--json"])
+        self.assertEqual(rc_det, 0)
+        det_data = json.loads(out_det.getvalue())
+        self.assertIn("python", det_data["stacks"])
+        self.assertIn("github-actions", det_data["ci"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = root / "spec"
+            (spec_dir / "specs" / "core").mkdir(parents=True)
+            (spec_dir / "specs" / "core" / "spec.md").write_text(
+                "# SPEC VIVA — Dominio: Core\n\n### [CORE-R01] Regla\n\n- Escenario: ok\n  - Given entrada\n  - When procesa\n  - Then responde HTTP 200\n",
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests" / "test_demo.py").write_text(
+                "def test_taut():\n    assert True\n", encoding="utf-8"
+            )
+            missing_base = spec_dir / "missing-baseline.json"
+            with redirect_stderr(io.StringIO()):
+                rc_missing = rsdd.main(
+                    ["lint", "--spec-dir", str(spec_dir), "--root", str(root), "--baseline", str(missing_base)]
+                )
+            self.assertEqual(rc_missing, 2)
+
+            baseline_file = spec_dir / "lint-baseline.json"
+            with redirect_stdout(io.StringIO()):
+                rc_upd = rsdd.main(
+                    ["lint", "--spec-dir", str(spec_dir), "--root", str(root), "--update-baseline", str(baseline_file)]
+                )
+                rc_base = rsdd.main(
+                    ["lint", "--spec-dir", str(spec_dir), "--root", str(root), "--baseline", str(baseline_file)]
+                )
+            self.assertEqual(rc_upd, 0)
+            self.assertEqual(rc_base, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

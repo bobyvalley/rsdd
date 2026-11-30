@@ -10,6 +10,25 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.8.0] — 2026-11-30
+
+### Añadido
+
+- **Trinquete (*ratchet*) en `rsdd lint` (`VER-R12`)**: nuevos flags
+  `--baseline <ruta>` y `--update-baseline <ruta>` con huellas estables sin
+  número de línea (`code|file|detail`) y multiplicidad (`Counter`), permitiendo
+  adopción gradual en *brownfield* sin que la deuda heredada bloquee CI mientras
+  cualquier hallazgo nuevo falla y el trinquete nunca sube.
+- **Detección automática de stack (`rsdd detect`, `VER-R12`)**: escaneo en solo
+  lectura (Python, Node/TS, Java Maven/Gradle, Go, Rust, linters y CI) que
+  sugiere comandos de Capa 1 para `spec/CONSTITUTION.md` (integrado también en
+  `rsdd-bootstrap`).
+- **Verificación criptográfica del candidato congelado (`VER-R11`)**: nuevo flag
+  `rsdd conformance --verify-diff-hash` que recomputa el `sha256` de
+  `git diff base..head` y falla si no coincide con `evidence.md`.
+- `.gitignore` actualizado con `*.egg-info/`, `dist/` y `build/`; documentación
+  ES/EN y 4 nuevos tests en `test_rsdd_engine.py` y `test_rsdd_cli.py`.
+
 ## [1.7.0] — 2026-11-30
 
 ### Añadido

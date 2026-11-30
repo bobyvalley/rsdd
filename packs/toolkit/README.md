@@ -36,11 +36,12 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | `python packs/toolkit/cli/rsdd.py change export <NNN-slug>` | Compila `/spec` + cambio a JSON conforme a [`contracts/change-manifest.v1.md`](../../contracts/change-manifest.v1.md) |
 | `python packs/toolkit/cli/rsdd.py change archive <NNN-slug> [--dry-run]` | Fusiona deltas en specs vivas, archiva el cambio y actualiza `STATE.md` |
 | `python packs/toolkit/cli/rsdd.py evidence build <NNN-slug> --results r.json [--json] [--json-out ev.json]` | Genera `evidence.md` (con `sha256` del diff) desde resultados reales, actualiza `tasks.md` opcionalmente y emite Esquema C |
-| `python packs/toolkit/cli/rsdd.py conformance --change <NNN-slug>` | Certifica conformidad `Runtime-Compliant` del cambio |
+| `python packs/toolkit/cli/rsdd.py conformance --change <NNN-slug> [--verify-diff-hash]` | Certifica conformidad `Runtime-Compliant` del cambio (opcionalmente verifica `sha256` del diff) |
 | `python packs/toolkit/cli/rsdd.py status` | Muestra un resumen rápido de `STATE.md`, specs vivas y cambios activos |
+| `python packs/toolkit/cli/rsdd.py detect [--root .] [--json]` | Detecta stacks, gestores, linters, CI y puertas Capa 1 sugeridas en solo lectura |
 | `python packs/toolkit/cli/rsdd.py state sync [--check] [--json]` | Reconstruye `## 1. Cambios activos` en `STATE.md` desde `changes/` y `archive/` |
 | `python packs/toolkit/cli/rsdd.py metrics [--json] [--out reporte.md]` | Calcula métricas de verificación (`VER-R07`) en modo solo lectura |
-| `python packs/toolkit/cli/rsdd.py lint [--strict] [--json]` | Audita ambigüedad en specs y verde falso en tests (`VER-R12`) |
+| `python packs/toolkit/cli/rsdd.py lint [--baseline <ruta> | --update-baseline <ruta>] [--strict] [--json]` | Audita ambigüedad en specs y verde falso en tests con soporte de trinquete (`VER-R12`) |
 | `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug> [--allow-spec-drift]` | Verifica archivos del diff frente a `scope`, solo lectura en `archive/` y deriva de spec (`SPEC-DRIFT-DURING-BUILD`) |
 | `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 (6 preguntas, seguridad acotada si `E >= 1` e *Implementation Repair Brief*) |
 

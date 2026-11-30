@@ -131,6 +131,16 @@
 - Cambios incluidos:
   - [x] `017-agent-skills-y-repair-brief` (Nivel 2)
 
+## Fase 13: `v1.8.0` — Trinquete brownfield, detección de stack y verificación de diff hash
+
+- Objetivo verificable: `rsdd lint --baseline` / `--update-baseline` (trinquete
+  sin número de línea), `rsdd detect` (detección de stack en solo lectura) y
+  `rsdd conformance --verify-diff-hash` (`VER-R11`, `VER-R12`).
+- Estado: DONE
+- Dependencias: Fase 12 completada.
+- Cambios incluidos:
+  - [x] `018-ratchet-detect-y-diff-hash` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

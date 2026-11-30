@@ -18,7 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections import deque
+from collections import Counter, deque
 from datetime import date
 from pathlib import Path
 
@@ -1063,7 +1063,13 @@ def build_evidence(
     return ev_path, rescaled
 
 
-def check_runtime_conformance(spec_dir: Path, root: Path, change_id: str) -> rsdd_check.Report:
+def check_runtime_conformance(
+    spec_dir: Path,
+    root: Path,
+    change_id: str,
+    *,
+    verify_diff_hash: bool = False,
+) -> rsdd_check.Report:
     """Verifica conformidad Runtime-Compliant para un cambio en changes/ o archive/."""
     report = rsdd_check.Report()
     rsdd_check.check_base(spec_dir, root, report)
@@ -1131,6 +1137,29 @@ def check_runtime_conformance(spec_dir: Path, root: Path, change_id: str) -> rsd
                 req_id = str(item["id"])
                 if req_id not in matrix_sec:
                     report.error(f"{change_id}/evidence.md: requisito '{req_id}' sin fila en Matriz de aceptación")
+
+    if verify_diff_hash and ev_file.is_file():
+        cand_sec = rsdd_check.section(rsdd_check.read(ev_file), "Candidato congelado") or ""
+        m_hash = re.search(
+            r"sha256:([0-9a-f]{64})\s*\(`git diff ([^\s`]+)\.\.([^\s`]+)`\)",
+            cand_sec,
+        )
+        if not m_hash:
+            report.error(
+                f"{change_id}/evidence.md: candidato congelado sin sha256 verificable (--verify-diff-hash)"
+            )
+        else:
+            expected_hex, base_ref, head_ref = m_hash.group(1), m_hash.group(2), m_hash.group(3)
+            actual_line = _compute_diff_hash(root, base_ref, head_ref)
+            m_act = re.search(r"sha256:([0-9a-f]{64})", actual_line)
+            if not m_act:
+                report.error(
+                    f"{change_id}/evidence.md: no se pudo recomputar git diff {base_ref}..{head_ref} en {root}"
+                )
+            elif m_act.group(1) != expected_hex:
+                report.error(
+                    f"{change_id}/evidence.md: huella sha256 del candidato congelado no coincide con el árbol Git actual (evidencia obsoleta)"
+                )
 
     return report
 
@@ -1544,8 +1573,17 @@ def format_lint_markdown(res: dict[str, object]) -> str:
         "# Auditoría estática R-SDD (`rsdd lint`)",
         "",
         f"- Resumen: HIGH={summary['high']}, MEDIUM={summary['medium']}, LOW={summary['low']}",
-        "",
     ]
+    baseline = res.get("baseline")
+    if isinstance(baseline, dict):
+        lines.append(
+            f"- Baseline (`{baseline['path']}`): heredados={baseline['inherited']}, nuevos={baseline['new']}, resueltos={baseline['resolved']}"
+        )
+        if int(baseline.get("resolved", 0)) > 0:
+            lines.append(
+                f"- Aviso: deuda reducida en {baseline['resolved']} hallazgo(s); ejecuta `rsdd lint --update-baseline {baseline['path']}` para bajar el trinquete."
+            )
+    lines.append("")
     all_items = [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
     if not all_items:
         lines.append("- Sin hallazgos.")
@@ -1554,6 +1592,240 @@ def format_lint_markdown(res: dict[str, object]) -> str:
             lines.append(
                 f"- [{item['severity']}] {item['code']} `{item['file']}:{item['line']}` — {item['detail']}"
             )
+    return "\n".join(lines)
+
+
+def lint_fingerprint(item: dict[str, object]) -> str:
+    """Genera huella estable sin número de línea para el trinquete de lint."""
+    return f"{item['code']}|{item['file']}|{item['detail']}"
+
+
+def apply_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str, object]:
+    """Filtra hallazgos heredados según baseline JSON (trinquete estricto)."""
+    if not baseline_path.is_file():
+        raise FileNotFoundError(f"No existe el archivo baseline: {baseline_path}")
+    data = json.loads(baseline_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("fingerprints"), dict):
+        raise ValueError("Formato inválido de baseline JSON: falta objeto 'fingerprints'")
+
+    remaining: Counter[str] = Counter()
+    for fp, count in data["fingerprints"].items():
+        remaining[str(fp)] = int(count)
+
+    new_spec: list[dict[str, object]] = []
+    new_test: list[dict[str, object]] = []
+    inherited = 0
+    for item in res["spec_findings"]:  # type: ignore[index]
+        fp = lint_fingerprint(item)
+        if remaining[fp] > 0:
+            remaining[fp] -= 1
+            inherited += 1
+        else:
+            new_spec.append(item)
+    for item in res["test_findings"]:  # type: ignore[index]
+        fp = lint_fingerprint(item)
+        if remaining[fp] > 0:
+            remaining[fp] -= 1
+            inherited += 1
+        else:
+            new_test.append(item)
+
+    new_all = [*new_spec, *new_test]
+    resolved = sum(remaining.values())
+    return {
+        "lint_version": res.get("lint_version", "1.0"),
+        "spec_findings": new_spec,
+        "test_findings": new_test,
+        "summary": {
+            "high": sum(1 for f in new_all if f["severity"] == "HIGH"),
+            "medium": sum(1 for f in new_all if f["severity"] == "MEDIUM"),
+            "low": sum(1 for f in new_all if f["severity"] == "LOW"),
+        },
+        "baseline": {
+            "path": str(baseline_path),
+            "inherited": inherited,
+            "new": len(new_all),
+            "resolved": resolved,
+        },
+    }
+
+
+def update_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str, object]:
+    """Crea o actualiza el baseline JSON; rechaza subidas de deuda."""
+    all_items = [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
+    curr_counts = Counter(lint_fingerprint(item) for item in all_items)
+    resolved = 0
+    if baseline_path.is_file():
+        checked = apply_lint_baseline(res, baseline_path)
+        base_info = checked["baseline"]  # type: ignore[assignment]
+        if int(base_info["new"]) > 0:
+            raise ValueError(
+                f"No se puede actualizar baseline: hay {base_info['new']} hallazgo(s) nuevo(s) (trinquete)"
+            )
+        resolved = int(base_info["resolved"])
+
+    baseline_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "baseline_version": "1.0",
+        "fingerprints": dict(sorted(curr_counts.items())),
+    }
+    baseline_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "updated": True,
+        "path": str(baseline_path),
+        "total": sum(curr_counts.values()),
+        "resolved": resolved,
+    }
+
+
+def detect_stack(root: Path) -> dict[str, object]:
+    """Detecta stacks, gestores, linters, CI y puertas Capa 1 sugeridas en solo lectura."""
+    stacks: list[str] = []
+    package_managers: list[str] = []
+    linters: list[str] = []
+    ci: list[str] = []
+    suggested_gates: list[dict[str, str]] = []
+
+    def _add_unique(lst: list[str], value: str) -> None:
+        if value not in lst:
+            lst.append(value)
+
+    def _add_gate(gate: str, command: str) -> None:
+        if not any(g["gate"] == gate and g["command"] == command for g in suggested_gates):
+            suggested_gates.append({"gate": gate, "command": command})
+
+    pyproject = root / "pyproject.toml"
+    has_python = pyproject.is_file() or (root / "requirements.txt").is_file() or (root / "setup.py").is_file()
+    if has_python:
+        _add_unique(stacks, "python")
+        if (root / "uv.lock").is_file():
+            _add_unique(package_managers, "uv")
+        elif (root / "poetry.lock").is_file():
+            _add_unique(package_managers, "poetry")
+        elif (root / "Pipfile.lock").is_file():
+            _add_unique(package_managers, "pipenv")
+        else:
+            _add_unique(package_managers, "pip")
+
+        py_txt = pyproject.read_text(encoding="utf-8", errors="replace") if pyproject.is_file() else ""
+        if (root / "ruff.toml").is_file() or (root / ".ruff.toml").is_file() or "[tool.ruff]" in py_txt:
+            _add_unique(linters, "ruff")
+            _add_gate("Lint", "ruff check .")
+        if "[tool.mypy]" in py_txt or (root / "mypy.ini").is_file():
+            _add_gate("Tipado", "mypy .")
+        elif "[tool.pyright]" in py_txt or (root / "pyrightconfig.json").is_file():
+            _add_gate("Tipado", "pyright")
+        if (root / "pytest.ini").is_file() or "[tool.pytest" in py_txt or "pytest" in py_txt:
+            _add_gate("Tests", "pytest")
+        else:
+            _add_gate("Tests", "python -m unittest discover")
+
+    pkg_json = root / "package.json"
+    tsconfig = root / "tsconfig.json"
+    if pkg_json.is_file() or tsconfig.is_file():
+        _add_unique(stacks, "node")
+        if tsconfig.is_file():
+            _add_unique(stacks, "typescript")
+            _add_gate("Tipado", "npx tsc --noEmit")
+        if (root / "pnpm-lock.yaml").is_file():
+            pm = "pnpm"
+        elif (root / "yarn.lock").is_file():
+            pm = "yarn"
+        elif (root / "bun.lock").is_file() or (root / "bun.lockb").is_file():
+            pm = "bun"
+        else:
+            pm = "npm"
+        _add_unique(package_managers, pm)
+
+        if (root / ".oxlintrc.json").is_file() or any(root.glob("oxlint.config.*")):
+            _add_unique(linters, "oxlint")
+            _add_gate("Lint", "npx oxlint")
+        elif any(root.glob("eslint.config.*")) or any(root.glob(".eslintrc*")):
+            _add_unique(linters, "eslint")
+            _add_gate("Lint", "npx eslint .")
+
+        if pkg_json.is_file():
+            try:
+                pkg_data = json.loads(pkg_json.read_text(encoding="utf-8"))
+                scripts = pkg_data.get("scripts") if isinstance(pkg_data, dict) else None
+                test_cmd = scripts.get("test") if isinstance(scripts, dict) else None
+                if isinstance(test_cmd, str) and test_cmd.strip() and "no test specified" not in test_cmd:
+                    _add_gate("Tests", f"{pm} test")
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    if (root / "pom.xml").is_file():
+        _add_unique(stacks, "java-maven")
+        _add_unique(package_managers, "maven")
+        _add_gate("Tests", "mvn test")
+
+    if (root / "build.gradle").is_file() or (root / "build.gradle.kts").is_file():
+        _add_unique(stacks, "java-gradle")
+        _add_unique(package_managers, "gradle")
+        _add_gate("Tests", "./gradlew test")
+
+    if (root / "go.mod").is_file():
+        _add_unique(stacks, "go")
+        _add_unique(package_managers, "go")
+        _add_gate("Tests", "go test ./...")
+        if any((root / f).is_file() for f in (".golangci.yml", ".golangci.yaml", ".golangci.toml")):
+            _add_unique(linters, "golangci-lint")
+            _add_gate("Lint", "golangci-lint run")
+
+    if (root / "Cargo.toml").is_file():
+        _add_unique(stacks, "rust")
+        _add_unique(package_managers, "cargo")
+        _add_gate("Tests", "cargo test")
+        _add_gate("Lint", "cargo clippy -- -D warnings")
+
+    wf_dir = root / ".github" / "workflows"
+    if wf_dir.is_dir() and (any(wf_dir.glob("*.yml")) or any(wf_dir.glob("*.yaml"))):
+        _add_unique(ci, "github-actions")
+    if (root / ".gitlab-ci.yml").is_file():
+        _add_unique(ci, "gitlab-ci")
+    if (root / "Jenkinsfile").is_file():
+        _add_unique(ci, "jenkins")
+    if (root / ".circleci" / "config.yml").is_file():
+        _add_unique(ci, "circleci")
+
+    _add_gate(
+        "Estructura R-SDD",
+        "python scripts/rsdd_check.py --spec-dir spec --strict --check-links"
+        if (root / "scripts" / "rsdd_check.py").is_file()
+        else "rsdd check --strict --check-links",
+    )
+
+    return {
+        "detect_version": "1.0",
+        "root": str(root),
+        "stacks": stacks,
+        "package_managers": package_managers,
+        "linters": linters,
+        "ci": ci,
+        "suggested_gates": suggested_gates,
+    }
+
+
+def format_detect_markdown(info: dict[str, object]) -> str:
+    lines = [
+        "# Detección de stack R-SDD (`rsdd detect`)",
+        "",
+        f"- **Raíz**: `{info['root']}`",
+        f"- **Stacks**: {', '.join(info['stacks']) or 'ninguno detectado'}",  # type: ignore[arg-type]
+        f"- **Gestores**: {', '.join(info['package_managers']) or 'ninguno'}",  # type: ignore[arg-type]
+        f"- **Linters**: {', '.join(info['linters']) or 'ninguno'}",  # type: ignore[arg-type]
+        f"- **CI**: {', '.join(info['ci']) or 'ninguna'}",  # type: ignore[arg-type]
+        "",
+        "## Puertas Capa 1 sugeridas para `spec/CONSTITUTION.md`",
+        "",
+        "| Puerta | Comando sugerido |",
+        "|---|---|",
+    ]
+    for g in info["suggested_gates"]:  # type: ignore[attr-defined]
+        lines.append(f"| {g['gate']} | `{g['command']}` |")
     return "\n".join(lines)
 
 

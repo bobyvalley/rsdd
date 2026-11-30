@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-30 (cambio 017-agent-skills-y-repair-brief)
+Última sincronización: 2026-11-30 (cambio 018-ratchet-detect-y-diff-hash)
 
 ## 1. Propósito y fronteras
 
@@ -250,8 +250,10 @@ sellando `log.md`, `evidence.md`, checklist de `tasks.md`, limpiando `STATE.md`
 y registrando el evento en `## 2. Última acción relevante`), generación de
 `evidence.md` desde resultados reales (`evidence build`, con `sha256` del diff
 cuando hay repo Git, actualización opcional de `tasks.md` y salida JSON
-`Esquema C`), CLI empaquetable sin dependencias con `--version` y suite
-ejecutable de conformidad en `contracts/conformance/`.
+`Esquema C`), verificación criptográfica opcional de la huella `sha256` del
+candidato congelado (`rsdd conformance --verify-diff-hash`), CLI empaquetable
+sin dependencias con `--version` y suite ejecutable de conformidad en
+`contracts/conformance/`.
 
 - Escenario: delta contradictorio con spec viva
   - Given un cambio activo en `spec/changes/` con `ADDED` de un ID ya existente o `MODIFIED`/`REMOVED` de un ID inexistente
@@ -293,17 +295,24 @@ ejecutable de conformidad en `contracts/conformance/`.
   - When se ejecutan en CI o local
   - Then la suite certifica conformidad, `state sync --check` valida el índice de `STATE.md` y `rsdd --version` devuelve la versión vigente
 
+- Escenario: verificación de huella sha256 del candidato congelado
+  - Given un cambio con `evidence.md` que registra `sha256` de `git diff base..head`
+  - When se ejecuta `rsdd conformance --change <id> --verify-diff-hash`
+  - Then pasa si el `sha256` recomputado coincide con el árbol Git actual y falla si falta o fue alterado
+
 ### [VER-R12] Auditoría de calidad de specs/tests y paquete determinista de revisión independiente
 
 Descripción: el Toolkit provee auditoría estática determinista sobre specs y
-tests (`rsdd lint`), verificación de alcance y deriva de spec sobre el diff
-(`rsdd review check-scope`, con `--allow-spec-drift` explícito para cierre)
-y compilación de un paquete adversarial de contexto limpio para Capa 3
-(`rsdd review pack` con 6 preguntas adversariales incluyendo falsabilidad,
-checklist de seguridad acotada al diff cuando `E >= 1` y plantilla estructurada
-de *Implementation Repair Brief* para veredictos `revise` o `block`), elevando
-el suelo determinista sin sustituir la revisión independiente humana o de agente
-limpio.
+tests (`rsdd lint`, con soporte de trinquete *ratchet* mediante `--baseline` y
+`--update-baseline` para adopción gradual en *brownfield*), detección automática
+de stack y puertas de Capa 1 en solo lectura (`rsdd detect`), verificación de
+alcance y deriva de spec sobre el diff (`rsdd review check-scope`, con
+`--allow-spec-drift` explícito para cierre) y compilación de un paquete
+adversarial de contexto limpio para Capa 3 (`rsdd review pack` con 6 preguntas
+adversariales incluyendo falsabilidad, checklist de seguridad acotada al diff
+cuando `E >= 1` y plantilla estructurada de *Implementation Repair Brief* para
+veredictos `revise` o `block`), elevando el suelo determinista sin sustituir la
+revisión independiente humana o de agente limpio.
 
 - Escenario: escenario trivial o ambiguo en spec
   - Given una spec con un `Then` vacío/trivial o un término ambiguo sin métrica numérica
@@ -314,6 +323,16 @@ limpio.
   - Given un test con aserción tautológica o una función de test Python sin aserciones (`ast`)
   - When se ejecuta `rsdd lint`
   - Then reporta hallazgo `TEST-TAUTOLOGY` (`HIGH`) o `TEST-NO-ASSERTION` (`MEDIUM`)
+
+- Escenario: trinquete de lint en brownfield (--baseline y --update-baseline)
+  - Given un proyecto con deuda heredada capturada en un archivo baseline JSON
+  - When se ejecuta `rsdd lint --baseline <ruta>`
+  - Then ignora la deuda heredada incluso si cambia de número de línea, falla (`exit 1`) ante cualquier hallazgo nuevo y `--update-baseline` rechaza subir deuda
+
+- Escenario: detección automática de stack y puertas de Capa 1 (rsdd detect)
+  - Given un repositorio con manifiestos de stack, linters o CI
+  - When se ejecuta `rsdd detect [--root .] [--json]`
+  - Then devuelve en modo solo lectura los stacks, gestores, linters, CI y comandos sugeridos para `CONSTITUTION.md`
 
 - Escenario: violación de alcance en diff
   - Given un diff que toca `spec/archive/`, un contrato de solo lectura o una ruta fuera de `scope.allowed_paths`
@@ -388,3 +407,4 @@ limpio.
 | 015-ejemplo-ejecutable-y-pypi | 2026-11-28 | Fusión automática de deltas |
 | 016-checks-antipatrones-y-falsabilidad | 2026-11-30 | Fusión automática de deltas |
 | 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |
+| 018-ratchet-detect-y-diff-hash | 2026-11-30 | Fusión automática de deltas |

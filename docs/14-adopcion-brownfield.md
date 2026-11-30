@@ -22,14 +22,26 @@ libre de inventar requisitos retroactivos.
 
 ## 2. Procedimiento en 5 pasos
 
-### Paso 1 — Inicializar `/spec`
+### Paso 1 — Detectar stack e inicializar `/spec`
 
 ```bash
+python packs/toolkit/cli/rsdd.py detect --root .
 python packs/toolkit/cli/rsdd.py init --target . --profile standard
 ```
 
-Completa `spec/CONSTITUTION.md` con tus **puertas deterministas reales** (los
-comandos de build, tests y lint que ya pasan hoy en tu CI).
+Usa la salida de `rsdd detect` para completar `spec/CONSTITUTION.md` con tus
+**puertas deterministas reales** (build, tests, tipado y lint que ya existen en
+tu CI). Si `rsdd lint` detecta deuda heredada en tests antiguos, congélala sin
+bloquear CI mediante el **trinquete (*ratchet*)**:
+
+```bash
+python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root . --update-baseline spec/lint-baseline.json
+python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root . --baseline spec/lint-baseline.json
+```
+
+La deuda heredada registrada en el baseline no rompe CI, pero **cualquier
+hallazgo nuevo sí falla**, y `--update-baseline` solo permite bajar o mantener
+el listón (`VER-R12`).
 
 ### Paso 2 — Archivar el histórico previo como baseline
 

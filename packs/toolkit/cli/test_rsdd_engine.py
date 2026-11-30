@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import io
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1150,6 +1152,153 @@ class RsddEngineTests(unittest.TestCase):
             self.assertEqual(pack_e0["security_checklist"], [])
             md_e0 = rsdd_engine.format_review_pack_markdown(pack_e0)
             self.assertIn("No aplica (eje E = 0).", md_e0)
+
+    def test_lint_baseline_ratchet_allows_inherited_blocks_new_and_refuses_upward_update(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (root / "tests").mkdir()
+            test_file = root / "tests" / "test_legacy.py"
+            test_file.write_text(
+                "import unittest\n\n"
+                "class LegacyTests(unittest.TestCase):\n"
+                "    def test_legacy_tautology(self):\n"
+                "        assert True\n",
+                encoding="utf-8",
+            )
+            baseline_path = spec_dir / "lint-baseline.json"
+            res1 = rsdd_engine.lint_quality(spec_dir, root)
+            initial_total = len(res1["spec_findings"]) + len(res1["test_findings"])  # type: ignore[arg-type]
+            upd1 = rsdd_engine.update_lint_baseline(res1, baseline_path)
+            self.assertEqual(upd1["total"], initial_total)
+
+            # Mover líneas no debe romper el baseline
+            test_file.write_text(
+                "import unittest\n\n\n\n"
+                "class LegacyTests(unittest.TestCase):\n"
+                "    def test_legacy_tautology(self):\n"
+                "        assert True\n",
+                encoding="utf-8",
+            )
+            res_moved = rsdd_engine.lint_quality(spec_dir, root)
+            filtered_moved = rsdd_engine.apply_lint_baseline(res_moved, baseline_path)
+            self.assertEqual(filtered_moved["baseline"]["inherited"], initial_total)  # type: ignore[index]
+            self.assertEqual(filtered_moved["baseline"]["new"], 0)  # type: ignore[index]
+            self.assertEqual(filtered_moved["summary"]["high"], 0)  # type: ignore[index]
+
+            # Añadir deuda nueva sí debe fallar y bloquear --update-baseline
+            test_file.write_text(
+                "import unittest\n\n"
+                "class LegacyTests(unittest.TestCase):\n"
+                "    def test_legacy_tautology(self):\n"
+                "        assert True\n\n"
+                "    def test_new_tautology(self):\n"
+                "        assert True\n",
+                encoding="utf-8",
+            )
+            res_added = rsdd_engine.lint_quality(spec_dir, root)
+            filtered_added = rsdd_engine.apply_lint_baseline(res_added, baseline_path)
+            self.assertEqual(filtered_added["baseline"]["new"], 1)  # type: ignore[index]
+            self.assertEqual(filtered_added["summary"]["high"], 1)  # type: ignore[index]
+            with self.assertRaisesRegex(ValueError, "trinquete"):
+                rsdd_engine.update_lint_baseline(res_added, baseline_path)
+
+            # Pagar la deuda permite bajar el trinquete
+            test_file.write_text(
+                "import unittest\n\n"
+                "class LegacyTests(unittest.TestCase):\n"
+                "    def test_clean(self):\n"
+                "        self.assertEqual(2 + 2, 4)\n",
+                encoding="utf-8",
+            )
+            res_clean = rsdd_engine.lint_quality(spec_dir, root)
+            filtered_clean = rsdd_engine.apply_lint_baseline(res_clean, baseline_path)
+            self.assertEqual(filtered_clean["baseline"]["resolved"], 1)  # type: ignore[index]
+            upd_clean = rsdd_engine.update_lint_baseline(res_clean, baseline_path)
+            self.assertEqual(upd_clean["total"], initial_total - 1)
+            self.assertEqual(upd_clean["resolved"], 1)
+
+    def test_detect_stack_identifies_python_node_java_and_ci(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.ruff]\n[tool.pytest.ini_options]\n", encoding="utf-8")
+            (root / "uv.lock").write_text("", encoding="utf-8")
+            (root / "package.json").write_text('{"scripts": {"test": "vitest run"}}', encoding="utf-8")
+            (root / "tsconfig.json").write_text("{}", encoding="utf-8")
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+
+            info = rsdd_engine.detect_stack(root)
+            self.assertIn("python", info["stacks"])  # type: ignore[operator]
+            self.assertIn("node", info["stacks"])  # type: ignore[operator]
+            self.assertIn("typescript", info["stacks"])  # type: ignore[operator]
+            self.assertIn("uv", info["package_managers"])  # type: ignore[operator]
+            self.assertIn("ruff", info["linters"])  # type: ignore[operator]
+            self.assertIn("github-actions", info["ci"])  # type: ignore[operator]
+            cmds = [g["command"] for g in info["suggested_gates"]]  # type: ignore[attr-defined]
+            self.assertIn("ruff check .", cmds)
+            self.assertIn("pytest", cmds)
+            self.assertIn("npx tsc --noEmit", cmds)
+            self.assertIn("npm test", cmds)
+
+    def test_conformance_verify_diff_hash_passes_on_matching_commit_and_fails_on_tampered_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (root / "AGENTS.md").write_text("# AGENTS\n", encoding="utf-8")
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+
+            def _git(*args: str) -> str:
+                res = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True)
+                return res.stdout.strip()
+
+            _git("init")
+            _git("config", "user.email", "test@example.com")
+            _git("config", "user.name", "Test")
+            _git("add", "-A")
+            _git("commit", "-m", "base")
+            base_sha = _git("rev-parse", "--short", "HEAD")
+
+            (root / "app.py").write_text("x = 2\n", encoding="utf-8")
+            _git("add", "app.py")
+            _git("commit", "-m", "impl")
+            head_sha = _git("rev-parse", "--short", "HEAD")
+
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": base_sha,
+                    "head": head_sha,
+                    "implementer": "agent-dev",
+                    "gates": [{"name": "Tests", "command": "python -m unittest", "result": "OK", "exit_code": 0}],
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "review": {"reviewer": "agent-reviewer", "result": "aprobado"},
+                    "tasks": [
+                        {"id": "T01", "status": "DONE"},
+                        {"id": "T02", "status": "DONE"},
+                    ],
+                },
+            )
+            rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+
+            ok_rep = rsdd_engine.check_runtime_conformance(
+                spec_dir, root, "001-auth-hardening", verify_diff_hash=True
+            )
+            self.assertEqual(ok_rep.errors, [], ok_rep.errors)
+
+            ev_file = spec_dir / "archive" / "001-auth-hardening" / "evidence.md"
+            ev_txt = ev_file.read_text(encoding="utf-8")
+            tampered = re.sub(r"sha256:[0-9a-f]{64}", "sha256:" + ("0" * 64), ev_txt, count=1)
+            ev_file.write_text(tampered, encoding="utf-8")
+
+            bad_rep = rsdd_engine.check_runtime_conformance(
+                spec_dir, root, "001-auth-hardening", verify_diff_hash=True
+            )
+            self.assertTrue(any("no coincide" in e for e in bad_rep.errors), bad_rep.errors)
 
 
 if __name__ == "__main__":

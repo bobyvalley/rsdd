@@ -186,14 +186,22 @@ que discutir: hay que corregir.
 Para elevar el suelo determinista sin sustituir la revisión independiente:
 
 ```bash
-python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root .
+python packs/toolkit/cli/rsdd.py detect --root .
+python packs/toolkit/cli/rsdd.py lint --spec-dir spec --root . [--baseline spec/lint-baseline.json]
+python packs/toolkit/cli/rsdd.py conformance --spec-dir spec --change <NNN-slug> --verify-diff-hash
 python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug>
 python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
 ```
 
+- `rsdd detect` inspecciona el repositorio en modo solo lectura y sugiere las
+  puertas de Capa 1 para `spec/CONSTITUTION.md`.
 - `rsdd lint` detecta escenarios vacíos/triviales, términos ambiguos sin umbral
   numérico y tests con verde falso (tautologías o funciones Python sin
-  aserciones vía `ast`).
+  aserciones vía `ast`); en proyectos *brownfield* soporta `--baseline` y
+  `--update-baseline` como trinquete estricto.
+- `rsdd conformance --verify-diff-hash` recomputa el `sha256` de
+  `git diff base..head` para verificar que el candidato congelado en
+  `evidence.md` sigue intacto.
 - `rsdd review check-scope` valida el diff frente a `allowed_paths`,
   `read_only_contracts`, solo lectura en `spec/archive/` y deriva de spec
   durante implementación (`SPEC-DRIFT-DURING-BUILD`, con escape explícito
