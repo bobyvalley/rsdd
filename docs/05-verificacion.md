@@ -199,8 +199,10 @@ python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
   durante implementación (`SPEC-DRIFT-DURING-BUILD`, con escape explícito
   `--allow-spec-drift` para cierre).
 - `rsdd review pack` compila un contexto limpio con checklist criterio por
-  criterio y 6 preguntas adversariales (incluyendo la **regla de falsabilidad**),
-  pero **no sustituye** el juicio de Capa 3.
+  criterio, 6 preguntas adversariales (incluyendo la **regla de falsabilidad**),
+  checklist de seguridad acotada al diff cuando `E >= 1` y plantilla de
+  veredicto (`accept`/`revise`/`block`) con *Implementation Repair Brief*
+  ejecutable en sesión limpia, pero **no sustituye** el juicio de Capa 3.
 - `rsdd_check.py`, `evidence build` y `rsdd conformance` comprueban además que
   cada puerta declarada tenga comando y resultado verificable sin fallo, y que
   `Responsable` y `Revisor` no sean idénticos (`INV-05`).

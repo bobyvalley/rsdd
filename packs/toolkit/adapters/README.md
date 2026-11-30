@@ -4,12 +4,16 @@ Adaptadores mínimos y copiables para conectar distintos IDEs y agentes de IA
 con R-SDD sin duplicar la normativa de `/spec` ni acoplar `Core` (`AGT-R08`,
 `AGT-NF02`).
 
-| Adaptador | Archivo origen | Destino en el proyecto |
+| Adaptador | Archivo / origen | Destino en el proyecto |
 |---|---|---|
 | `claude` | `claude/CLAUDE.md` | `CLAUDE.md` |
 | `cursor` | `cursor/rsdd.mdc` | `.cursor/rules/rsdd.mdc` |
 | `copilot` | `copilot/copilot-instructions.md` | `.github/copilot-instructions.md` |
 | `antigravity` | `antigravity/SKILL.md` | `.agent/skills/rsdd/SKILL.md` |
+| `agents-skills` | `../skills/*` (4 *Agent Skills*) | `.agents/skills/rsdd-*/SKILL.md` |
+| `claude-skills` | `../skills/*` (4 *Agent Skills*) | `.claude/skills/rsdd-*/SKILL.md` |
+
+Detalle de las 4 skills estándar (`rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`, `rsdd-close`): [`../skills/README.md`](../skills/README.md).
 
 ## Instalación
 

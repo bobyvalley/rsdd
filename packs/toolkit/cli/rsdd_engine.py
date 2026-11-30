@@ -1670,6 +1670,26 @@ ADVERSARIAL_REVIEW_QUESTIONS = [
     "¿Puede fallar cada criterio de aceptación bajo una condición concreta y reproducible (regla de falsabilidad), o existe algún criterio o check decorativo que nunca podría fallar?",
 ]
 
+SCOPED_SECURITY_CHECKLIST = [
+    "Autorización y límites de acceso: ¿el diff valida permisos/propiedad de recursos y evita acceso cruzado (IDOR)?",
+    "Validación de entradas y límites: ¿se validan tipos, rangos, tamaños y caracteres especiales en las fronteras tocadas?",
+    "Fugas en logs, errores o respuestas: ¿se evita exponer secretos, tokens, PII o trazas internas en salidas/logs?",
+    "Integraciones externas y SSRF: ¿las llamadas a red/webhooks/URLs de usuario tienen validación de destino y timeouts?",
+    "Estado, concurrencia e idempotencia: ¿las escrituras o transiciones de estado del diff son seguras ante reintentos o concurrencia?",
+]
+
+REPAIR_BRIEF_TEMPLATE: dict[str, object] = {
+    "verdicts": ["accept", "revise", "block"],
+    "required_fields": [
+        "verdict",
+        "evidence",
+        "why_it_matters",
+        "required_change",
+        "suggested_steps",
+        "post_fix_verification",
+    ],
+}
+
 
 def build_review_pack(
     spec_dir: Path,
@@ -1711,11 +1731,15 @@ def build_review_pack(
     eff_base = base or str(manifest.get("git_base") or "")
     diff_hash = _compute_diff_hash(spec_dir.parent, eff_base, head) if eff_base else "N/A"
     scope_check = check_diff_scope(spec_dir, change_id, base=base, head=head, files=files)
+    axes = manifest.get("axes") or {}
+    exposure = int(axes.get("e", 0)) if isinstance(axes, dict) else 0
+    security_checklist = list(SCOPED_SECURITY_CHECKLIST) if exposure >= 1 else []
 
     return {
-        "review_pack_version": "1.0",
+        "review_pack_version": "1.1",
         "change_id": change_id,
         "level": manifest["level"],
+        "exposure": exposure,
         "objective": manifest["objective"],
         "scope": manifest["scope"],
         "out_of_scope": manifest["out_of_scope"],
@@ -1724,6 +1748,8 @@ def build_review_pack(
         "constitution_rules": const_rules,
         "checklist": checklist,
         "adversarial_questions": list(ADVERSARIAL_REVIEW_QUESTIONS),
+        "security_checklist": security_checklist,
+        "repair_brief_template": dict(REPAIR_BRIEF_TEMPLATE),
     }
 
 
@@ -1733,6 +1759,7 @@ def format_review_pack_markdown(pack: dict[str, object]) -> str:
         f"# REVIEW PACK (Capa 3 — Contexto limpio) — `{pack['change_id']}`",
         "",
         f"- **Nivel**: {pack['level']}",
+        f"- **Exposición (eje E)**: {pack.get('exposure', 0)}",
         f"- **Diff hash**: {pack['diff_hash']}",
         f"- **Control de alcance (`check-scope`)**: {'CONFORME' if sc['compliant'] else 'VIOLACIONES DETECTADAS'}",
         "",
@@ -1758,4 +1785,29 @@ def format_review_pack_markdown(pack: dict[str, object]) -> str:
     lines.extend(["", "## 4. Preguntas adversariales obligatorias", ""])
     for idx, q in enumerate(pack["adversarial_questions"], start=1):  # type: ignore[arg-type]
         lines.append(f"{idx}. {q}")
+    lines.extend(["", "## 5. Checklist de seguridad acotada al diff", ""])
+    sec_items = pack.get("security_checklist") or []
+    if sec_items:
+        for item in sec_items:  # type: ignore[attr-defined]
+            lines.append(f"- [ ] {item}")
+    else:
+        lines.append("- No aplica (eje E = 0).")
+    lines.extend(
+        [
+            "",
+            "## 6. Veredicto e Implementation Repair Brief",
+            "",
+            "- **Veredicto**: `accept` | `revise` | `block`",
+            "- **Nota**: si el veredicto es `revise` o `block`, redacta debajo un *Implementation Repair Brief* ordenado, acotado y ejecutable en una sesión limpia sin este chat:",
+            "",
+            "### Implementation Repair Brief (solo si `revise` o `block`)",
+            "",
+            "1. **[H01] [Severidad] [Criterio]**:",
+            "   - **Evidencia**: archivo:línea, comando o salida reproducible.",
+            "   - **Por qué importa**: impacto funcional, de contrato o de riesgo.",
+            "   - **Cambio requerido**: qué debe cambiar exactamente (sin salir del alcance).",
+            "   - **Pasos sugeridos**: lista corta y ordenada.",
+            "   - **Verificación tras el fix**: comando o test concreto que debe pasar en verde.",
+        ]
+    )
     return "\n".join(lines)

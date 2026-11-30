@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Agentes
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-28 (cambio 013-adaptadores-ide-y-docs-en)
+Última sincronización: 2026-11-30 (cambio 017-agent-skills-y-repair-brief)
 
 ## 1. Propósito y fronteras
 
@@ -155,25 +155,33 @@ antes de continuar.
   - When se detecta
   - Then se actualiza la evidencia, se corrige el plan y se informa del impacto
 
-### [AGT-R08] Adaptadores ligeros por IDE/agente sin acoplar Core
+### [AGT-R08] Adaptadores ligeros y Agent Skills por IDE/agente sin acoplar Core
 
 Descripción: el pack opcional `Toolkit` provee adaptadores ligeros y copiables
-(`packs/toolkit/adapters/`) para distintos entornos de agentes e IDEs, que
-apuntan a `AGENTS.md`, `spec/CONSTITUTION.md` y `spec/STATE.md` sin duplicar la
-normativa de `/spec`.
+(`packs/toolkit/adapters/`) y *Agent Skills* estándar (`packs/toolkit/skills/`
+según `agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`,
+`rsdd-close`) para distintos entornos de agentes e IDEs, instalables mediante
+`rsdd init --adapter <claude|cursor|copilot|antigravity|agents-skills|claude-skills|all>`
+en `.agents/skills/` y `.claude/skills/`, apuntando a `AGENTS.md`,
+`spec/CONSTITUTION.md` y `spec/STATE.md` sin duplicar la normativa de `/spec`.
 
 - Escenario: instalación opcional mediante CLI
   - Given un proyecto nuevo o existente
   - When se ejecuta `rsdd init --adapter <nombre|all>`
   - Then copia los adaptadores seleccionados en las rutas esperadas sin modificar `Core`
 
+- Escenario: instalación de Agent Skills estándar
+  - Given un proyecto nuevo o existente
+  - When se ejecuta `rsdd init --adapter agents-skills --adapter claude-skills`
+  - Then copia las 4 skills `SKILL.md` en `.agents/skills/` y `.claude/skills/` sin sobrescribir archivos existentes sin `--force`
+
 - Escenario: degradación limpia
-  - Given un proyecto que elimina los adaptadores de IDE
+  - Given un proyecto que elimina los adaptadores de IDE o skills
   - When un agente o humano trabaja sobre el repositorio
   - Then `/spec` y `AGENTS.md` siguen siendo suficientes y autosuficientes
 
 - Escenario: protección de personalizaciones locales
-  - Given un archivo de adaptador ya existente en el proyecto
+  - Given un archivo de adaptador o skill ya existente en el proyecto
   - When se ejecuta `rsdd init --adapter ...` sin `--force`
   - Then omite la sobrescritura y preserva el archivo existente
 
@@ -214,3 +222,4 @@ normativa de `/spec`.
 | 000-fundacion-rsdd | 2026-11-26 | Creación inicial del protocolo de agentes |
 | 001-evidencia-ejecutable | 2026-11-26 | Supuestos del agente con evidencia |
 | 013-adaptadores-ide-y-docs-en | 2026-11-28 | Fusión automática de deltas |
+| 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |

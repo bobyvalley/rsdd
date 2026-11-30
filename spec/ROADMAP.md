@@ -120,6 +120,17 @@
 - Cambios incluidos:
   - [x] `016-checks-antipatrones-y-falsabilidad` (Nivel 2)
 
+## Fase 12: `v1.7.0` — Agent Skills estándar, Implementation Repair Brief y seguridad acotada
+
+- Objetivo verificable: 4 *Agent Skills* estándar (`agentskills.io`) en
+  `packs/toolkit/skills/` instalables con `rsdd init --adapter agents-skills|claude-skills|all`,
+  y `rsdd review pack` con checklist de seguridad acotada al diff (`E >= 1`)
+  y plantilla de *Implementation Repair Brief* (`AGT-R08`, `VER-R12`).
+- Estado: DONE
+- Dependencias: Fase 11 completada.
+- Cambios incluidos:
+  - [x] `017-agent-skills-y-repair-brief` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

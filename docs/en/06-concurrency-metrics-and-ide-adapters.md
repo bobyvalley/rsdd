@@ -40,15 +40,19 @@ debt items.
 
 ---
 
-## 3. Ready-to-Use IDE & Agent Adapters (`v1.3.0`)
+## 3. Ready-to-Use IDE Adapters & Agent Skills (`v1.3.0`–`v1.7.0`)
 
 Lightweight, copyable adapters live in [`packs/toolkit/adapters/`](../../packs/toolkit/adapters/README.md)
-and delegate directly to `AGENTS.md` and `/spec` without duplicating rules
-(`AGT-NF02`):
+and standard [Agent Skills](https://agentskills.io) (`rsdd-bootstrap`,
+`rsdd-propose`, `rsdd-review`, `rsdd-close`) live in
+[`packs/toolkit/skills/`](../../packs/toolkit/skills/README.md). Both delegate
+directly to `AGENTS.md` and `/spec` without duplicating rules (`AGT-NF02`):
 
 ```bash
 rsdd init --target . --profile standard --adapter claude --adapter cursor
-# or install all (claude, cursor, copilot, antigravity):
+# install standard Agent Skills into .agents/skills/ and .claude/skills/:
+rsdd init --target . --profile standard --adapter agents-skills --adapter claude-skills
+# or install all IDE adapters and Agent Skills at once:
 rsdd init --target . --profile standard --adapter all
 ```
 

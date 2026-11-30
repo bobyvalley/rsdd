@@ -48,6 +48,7 @@ REPO_ROOT = _resolve_repo_root()
 TEMPLATES_DIR = REPO_ROOT / "templates"
 DELIVERY_TEMPLATES_DIR = REPO_ROOT / "packs" / "delivery" / "templates"
 ADAPTERS_DIR = REPO_ROOT / "packs" / "toolkit" / "adapters"
+SKILLS_DIR = REPO_ROOT / "packs" / "toolkit" / "skills"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
 ADAPTER_SPECS: dict[str, tuple[str, str]] = {
@@ -55,6 +56,13 @@ ADAPTER_SPECS: dict[str, tuple[str, str]] = {
     "cursor": ("cursor/rsdd.mdc", ".cursor/rules/rsdd.mdc"),
     "copilot": ("copilot/copilot-instructions.md", ".github/copilot-instructions.md"),
     "antigravity": ("antigravity/SKILL.md", ".agent/skills/rsdd/SKILL.md"),
+}
+
+SKILL_NAMES = ("rsdd-bootstrap", "rsdd-propose", "rsdd-review", "rsdd-close")
+
+SKILL_ADAPTER_TARGETS: dict[str, str] = {
+    "agents-skills": ".agents/skills",
+    "claude-skills": ".claude/skills",
 }
 
 if str(SCRIPTS_DIR) not in sys.path:
@@ -209,23 +217,33 @@ def init_project(
         )
 
     if adapters:
-        if not ADAPTERS_DIR.is_dir():
-            print(f"ERROR: no existe {ADAPTERS_DIR}", file=sys.stderr)
-            return 1
         selected: list[str] = []
+        valid_adapters = (*ADAPTER_SPECS, *SKILL_ADAPTER_TARGETS)
         for entry in adapters:
             if entry == "all":
-                for k in ADAPTER_SPECS:
+                for k in valid_adapters:
                     if k not in selected:
                         selected.append(k)
-            elif entry not in ADAPTER_SPECS:
+            elif entry not in valid_adapters:
                 print(f"ERROR: adaptador desconocido '{entry}'", file=sys.stderr)
                 return 1
             elif entry not in selected:
                 selected.append(entry)
+        if any(name in ADAPTER_SPECS for name in selected) and not ADAPTERS_DIR.is_dir():
+            print(f"ERROR: no existe {ADAPTERS_DIR}", file=sys.stderr)
+            return 1
+        if any(name in SKILL_ADAPTER_TARGETS for name in selected) and not SKILLS_DIR.is_dir():
+            print(f"ERROR: no existe {SKILLS_DIR}", file=sys.stderr)
+            return 1
         for name in selected:
-            rel_src, rel_dst = ADAPTER_SPECS[name]
-            _copy_if_needed(ADAPTERS_DIR / rel_src, target_root / rel_dst, force, rel_dst)
+            if name in ADAPTER_SPECS:
+                rel_src, rel_dst = ADAPTER_SPECS[name]
+                _copy_if_needed(ADAPTERS_DIR / rel_src, target_root / rel_dst, force, rel_dst)
+            else:
+                dst_root = SKILL_ADAPTER_TARGETS[name]
+                for skill in SKILL_NAMES:
+                    rel_dst = f"{dst_root}/{skill}/SKILL.md"
+                    _copy_if_needed(SKILLS_DIR / skill / "SKILL.md", target_root / rel_dst, force, rel_dst)
 
     return 0
 
@@ -478,8 +496,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument(
         "--adapter",
         action="append",
-        choices=["claude", "cursor", "copilot", "antigravity", "all"],
-        help="Adaptadores ligeros de IDE/agente a instalar",
+        choices=["claude", "cursor", "copilot", "antigravity", "agents-skills", "claude-skills", "all"],
+        help="Adaptadores ligeros de IDE/agente y Agent Skills estándar a instalar",
     )
     p_init.add_argument("--force", action="store_true", help="Sobrescribir archivos existentes")
 

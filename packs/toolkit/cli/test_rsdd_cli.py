@@ -300,6 +300,47 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc3, 0)
             self.assertIn("Follow the canonical R-SDD protocol", claude_file.read_text(encoding="utf-8"))
 
+    def test_init_with_agent_skills_adapters_and_no_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rc1 = rsdd.main(
+                    [
+                        "init",
+                        "--target",
+                        str(target),
+                        "--profile",
+                        "standard",
+                        "--adapter",
+                        "agents-skills",
+                        "--adapter",
+                        "claude-skills",
+                    ]
+                )
+            self.assertEqual(rc1, 0)
+            skills = ("rsdd-bootstrap", "rsdd-propose", "rsdd-review", "rsdd-close")
+            for sk in skills:
+                ag_file = target / ".agents" / "skills" / sk / "SKILL.md"
+                cl_file = target / ".claude" / "skills" / sk / "SKILL.md"
+                self.assertTrue(ag_file.is_file(), ag_file)
+                self.assertTrue(cl_file.is_file(), cl_file)
+                self.assertIn(f"name: {sk}", ag_file.read_text(encoding="utf-8"))
+
+            custom_review = target / ".agents" / "skills" / "rsdd-review" / "SKILL.md"
+            custom_review.write_text("# CUSTOM SKILL\n", encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                rc2 = rsdd.main(["init", "--target", str(target), "--profile", "standard", "--adapter", "all"])
+            self.assertEqual(rc2, 0)
+            self.assertEqual(custom_review.read_text(encoding="utf-8"), "# CUSTOM SKILL\n")
+            self.assertTrue((target / "CLAUDE.md").is_file())
+
+            with redirect_stdout(io.StringIO()):
+                rc3 = rsdd.main(
+                    ["init", "--target", str(target), "--profile", "standard", "--adapter", "agents-skills", "--force"]
+                )
+            self.assertEqual(rc3, 0)
+            self.assertIn("name: rsdd-review", custom_review.read_text(encoding="utf-8"))
+
     def test_lint_and_review_cli_commands(self) -> None:
         import json
 

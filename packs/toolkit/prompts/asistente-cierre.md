@@ -18,11 +18,16 @@ Actúa como verificador y orquestador de cierre de **R-SDD**:
    diff final. Si aparece `B=2`, `E=2` o un nivel superior al declarado, detén el
    cierre y pide aprobación humana. El nivel nunca baja.
 4. **Capa 3 (Candidato congelado y revisión independiente)**:
+   - La autoverificación del implementador significa "listo para revisión",
+     nunca "aprobado" (`INV-05`: `Responsable != Revisor`).
    - En Git, congela el commit candidato (código + deltas + tests), ejecuta la
-     revisión independiente sobre ese SHA y registra ese SHA en `evidence.md`
-     dentro del commit final de cierre y archivo.
-   - Asegura que cada hallazgo tenga `ID`, severidad, criterio, evidencia y
-     disposición (`fixed`, `accepted` con aprobación humana, o `rejected`).
+     revisión independiente en una sesión limpia (`rsdd review pack <id>`) y
+     registra ese SHA en `evidence.md` dentro del commit final de cierre y
+     archivo.
+   - Emite veredicto (`accept`, `revise` o `block`); si es `revise` o `block`,
+     entrega un *Implementation Repair Brief* ordenado y ejecutable sin este
+     chat. Asegura que cada hallazgo tenga `ID`, severidad, criterio, evidencia
+     y disposición (`fixed`, `accepted` con aprobación humana, o `rejected`).
 5. **Paso 9 (Unificar)**:
    - Fusiona los deltas en `spec/specs/<dominio>/spec.md`.
    - Actualiza `Última sincronización: YYYY-MM-DD (cambio NNN-slug)` en specs

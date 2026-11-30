@@ -1112,6 +1112,45 @@ class RsddEngineTests(unittest.TestCase):
             )
             self.assertTrue(explicit["compliant"], explicit)
 
+    def test_build_review_pack_includes_scoped_security_for_exposure_and_repair_brief(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            pack_e2 = rsdd_engine.build_review_pack(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py"]
+            )
+            self.assertEqual(pack_e2["review_pack_version"], "1.1")
+            self.assertEqual(pack_e2["exposure"], 2)
+            self.assertEqual(len(pack_e2["security_checklist"]), 5)  # type: ignore[arg-type]
+            self.assertEqual(
+                pack_e2["repair_brief_template"]["verdicts"],  # type: ignore[index]
+                ["accept", "revise", "block"],
+            )
+            md_e2 = rsdd_engine.format_review_pack_markdown(pack_e2)
+            self.assertIn("## 5. Checklist de seguridad acotada al diff", md_e2)
+            self.assertIn("### Implementation Repair Brief", md_e2)
+            self.assertNotIn("No aplica (eje E = 0)", md_e2)
+
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 3. Clasificación de riesgo (ejes A–E)\n"
+                "| Eje | Puntuación (0–2) | Justificación |\n|---|---:|---|\n"
+                "| A. Alcance | 1 | Un dominio |\n"
+                "| B. Reversibilidad | 1 | Reversible |\n"
+                "| C. Incertidumbre | 1 | Baja |\n"
+                "| D. Personas | 0 | Solo |\n"
+                "| E. Exposición | 0 | Sin exposición |\n"
+                "| **Total y nivel** | **3** | **Nivel 1** |\n",
+                encoding="utf-8",
+            )
+            pack_e0 = rsdd_engine.build_review_pack(
+                spec_dir, "001-auth-hardening", files=["src/auth/login.py"]
+            )
+            self.assertEqual(pack_e0["exposure"], 0)
+            self.assertEqual(pack_e0["security_checklist"], [])
+            md_e0 = rsdd_engine.format_review_pack_markdown(pack_e0)
+            self.assertIn("No aplica (eje E = 0).", md_e0)
+
 
 if __name__ == "__main__":
     unittest.main()

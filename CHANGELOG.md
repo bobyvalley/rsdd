@@ -10,6 +10,24 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.7.0] — 2026-11-30
+
+### Añadido
+
+- **4 *Agent Skills* estándar (`agentskills.io`, `AGT-R08`)**: nuevas skills
+  `rsdd-bootstrap`, `rsdd-propose`, `rsdd-review` y `rsdd-close` en
+  `packs/toolkit/skills/`, instalables mediante `rsdd init --adapter agents-skills`
+  (`.agents/skills/`), `--adapter claude-skills` (`.claude/skills/`) y
+  `--adapter all`, empaquetadas en `pyproject.toml`.
+- ***Implementation Repair Brief* y seguridad acotada al diff (`VER-R12`)**:
+  `rsdd review pack` (`review_pack_version: "1.1"`) incorpora `exposure`,
+  `security_checklist` condicional de 5 ítems cuando `E >= 1`, y plantilla de
+  veredicto (`accept` / `revise` / `block`) con *Implementation Repair Brief*
+  autocontenido para sesiones limpias de reparación.
+- Refuerzo ergonómico en `packs/toolkit/prompts/` (`entrevista-cambio.md`,
+  `asistente-cierre.md`), documentación ES/EN y 2 nuevos tests en
+  `test_rsdd_engine.py` y `test_rsdd_cli.py`.
+
 ## [1.6.0] — 2026-11-30
 
 ### Añadido

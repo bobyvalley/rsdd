@@ -42,7 +42,7 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | `python packs/toolkit/cli/rsdd.py metrics [--json] [--out reporte.md]` | Calcula métricas de verificación (`VER-R07`) en modo solo lectura |
 | `python packs/toolkit/cli/rsdd.py lint [--strict] [--json]` | Audita ambigüedad en specs y verde falso en tests (`VER-R12`) |
 | `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug> [--allow-spec-drift]` | Verifica archivos del diff frente a `scope`, solo lectura en `archive/` y deriva de spec (`SPEC-DRIFT-DURING-BUILD`) |
-| `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 (6 preguntas, incl. falsabilidad) |
+| `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 (6 preguntas, seguridad acotada si `E >= 1` e *Implementation Repair Brief*) |
 
 Tests unitarios del CLI:
 
@@ -50,10 +50,13 @@ Tests unitarios del CLI:
 python -m unittest discover -s packs/toolkit/cli -p "test_*.py" -v
 ```
 
-## 3. Adaptadores ligeros por IDE/agente (`adapters/`)
+## 3. Adaptadores ligeros y *Agent Skills* (`adapters/` y `skills/`)
 
-Plantillas mínimas y copiables para Claude Code, Cursor, GitHub Copilot y
-Antigravity sin duplicar `/spec` (`AGT-R08`). Detalle en [`adapters/README.md`](adapters/README.md).
+Plantillas mínimas para Claude Code, Cursor, GitHub Copilot y Antigravity
+([`adapters/README.md`](adapters/README.md)), y 4 *Agent Skills* estándar
+(`agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`, `rsdd-close`)
+instalables en `.agents/skills/` y `.claude/skills/` sin duplicar `/spec`
+(`AGT-R08`, [`skills/README.md`](skills/README.md)).
 
 ## 4. GitHub Composite Action (`action/`)
 
