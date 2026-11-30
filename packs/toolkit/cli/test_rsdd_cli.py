@@ -318,13 +318,16 @@ class RsddCliTests(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc1, 0)
-            skills = ("rsdd-bootstrap", "rsdd-propose", "rsdd-review", "rsdd-close")
+            skills = ("rsdd-bootstrap", "rsdd-propose", "rsdd-implement", "rsdd-review", "rsdd-close")
             for sk in skills:
                 ag_file = target / ".agents" / "skills" / sk / "SKILL.md"
                 cl_file = target / ".claude" / "skills" / sk / "SKILL.md"
                 self.assertTrue(ag_file.is_file(), ag_file)
                 self.assertTrue(cl_file.is_file(), cl_file)
                 self.assertIn(f"name: {sk}", ag_file.read_text(encoding="utf-8"))
+            impl_text = (target / ".agents" / "skills" / "rsdd-implement" / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("Implementation Repair Brief", impl_text)
+            self.assertIn("SPEC-DRIFT-DURING-BUILD", impl_text)
 
             custom_review = target / ".agents" / "skills" / "rsdd-review" / "SKILL.md"
             custom_review.write_text("# CUSTOM SKILL\n", encoding="utf-8")

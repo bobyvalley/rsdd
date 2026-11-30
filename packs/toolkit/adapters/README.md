@@ -10,10 +10,10 @@ con R-SDD sin duplicar la normativa de `/spec` ni acoplar `Core` (`AGT-R08`,
 | `cursor` | `cursor/rsdd.mdc` | `.cursor/rules/rsdd.mdc` |
 | `copilot` | `copilot/copilot-instructions.md` | `.github/copilot-instructions.md` |
 | `antigravity` | `antigravity/SKILL.md` | `.agent/skills/rsdd/SKILL.md` |
-| `agents-skills` | `../skills/*` (4 *Agent Skills*) | `.agents/skills/rsdd-*/SKILL.md` |
-| `claude-skills` | `../skills/*` (4 *Agent Skills*) | `.claude/skills/rsdd-*/SKILL.md` |
+| `agents-skills` | `../skills/*` (5 *Agent Skills*) | `.agents/skills/rsdd-*/SKILL.md` |
+| `claude-skills` | `../skills/*` (5 *Agent Skills*) | `.claude/skills/rsdd-*/SKILL.md` |
 
-Detalle de las 4 skills estándar (`rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`, `rsdd-close`): [`../skills/README.md`](../skills/README.md).
+Detalle de las 5 skills estándar (`rsdd-bootstrap`, `rsdd-propose`, `rsdd-implement`, `rsdd-review`, `rsdd-close`): [`../skills/README.md`](../skills/README.md).
 
 ## Instalación
 

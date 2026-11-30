@@ -10,6 +10,21 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.9.0] — 2026-11-30
+
+### Añadido
+
+- **5.ª *Agent Skill* estándar (`rsdd-implement`, `AGT-R08`)**: cierra el ciclo
+  completo en 5 skills (`rsdd-bootstrap → rsdd-propose → rsdd-implement →
+  rsdd-review → rsdd-close`), cubriendo el Paso 7 y la aplicación de
+  *Implementation Repair Briefs* con control de `check-scope`, `lint` y
+  prohibición de autoaprobación (`INV-05`), instalada por `rsdd init --adapter`
+  y empaquetada en `pyproject.toml`.
+- **Escenario oficial "desarrollo sin código manual"**: ampliación de
+  `docs/07-escenarios.md` (`### 2.4`), `packs/toolkit/skills/README.md`,
+  `packs/toolkit/adapters/README.md`, `packs/toolkit/README.md` y
+  `docs/en/06-concurrency-metrics-and-ide-adapters.md`.
+
 ## [1.8.0] — 2026-11-30
 
 ### Añadido

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rsdd-cli"
-version = "1.8.0"
+version = "1.9.0"
 description = "Risk-Scaled Spec-Driven Development (R-SDD) — CLI ligera y motor determinista sin dependencias externas"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -46,5 +46,6 @@ include = ["scripts", "packs", "packs.toolkit", "packs.toolkit.cli", "packs.stud
 "share/rsdd/packs/toolkit/adapters/antigravity" = ["packs/toolkit/adapters/antigravity/SKILL.md"]
 "share/rsdd/packs/toolkit/skills/rsdd-bootstrap" = ["packs/toolkit/skills/rsdd-bootstrap/SKILL.md"]
 "share/rsdd/packs/toolkit/skills/rsdd-propose" = ["packs/toolkit/skills/rsdd-propose/SKILL.md"]
+"share/rsdd/packs/toolkit/skills/rsdd-implement" = ["packs/toolkit/skills/rsdd-implement/SKILL.md"]
 "share/rsdd/packs/toolkit/skills/rsdd-review" = ["packs/toolkit/skills/rsdd-review/SKILL.md"]
 "share/rsdd/packs/toolkit/skills/rsdd-close" = ["packs/toolkit/skills/rsdd-close/SKILL.md"]

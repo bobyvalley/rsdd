@@ -40,11 +40,12 @@ debt items.
 
 ---
 
-## 3. Ready-to-Use IDE Adapters & Agent Skills (`v1.3.0`–`v1.7.0`)
+## 3. Ready-to-Use IDE Adapters & Agent Skills (`v1.3.0`–`v1.9.0`)
 
 Lightweight, copyable adapters live in [`packs/toolkit/adapters/`](../../packs/toolkit/adapters/README.md)
-and standard [Agent Skills](https://agentskills.io) (`rsdd-bootstrap`,
-`rsdd-propose`, `rsdd-review`, `rsdd-close`) live in
+and 5 standard [Agent Skills](https://agentskills.io) (`rsdd-bootstrap`,
+`rsdd-propose`, `rsdd-implement`, `rsdd-review`, `rsdd-close`) covering the full
+Step 0 → Step 9 lifecycle without manual coding live in
 [`packs/toolkit/skills/`](../../packs/toolkit/skills/README.md). Both delegate
 directly to `AGENTS.md` and `/spec` without duplicating rules (`AGT-NF02`):
 

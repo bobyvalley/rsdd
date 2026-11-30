@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Agentes
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-30 (cambio 017-agent-skills-y-repair-brief)
+Última sincronización: 2026-11-30 (cambio 019-skill-implement-y-flujo-sin-codigo)
 
 ## 1. Propósito y fronteras
 
@@ -158,9 +158,10 @@ antes de continuar.
 ### [AGT-R08] Adaptadores ligeros y Agent Skills por IDE/agente sin acoplar Core
 
 Descripción: el pack opcional `Toolkit` provee adaptadores ligeros y copiables
-(`packs/toolkit/adapters/`) y *Agent Skills* estándar (`packs/toolkit/skills/`
-según `agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`,
-`rsdd-close`) para distintos entornos de agentes e IDEs, instalables mediante
+(`packs/toolkit/adapters/`) y 5 *Agent Skills* estándar (`packs/toolkit/skills/`
+según `agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-implement`,
+`rsdd-review`, `rsdd-close`) que cubren el ciclo completo Paso 0 → Paso 9 para
+distintos entornos de agentes e IDEs, instalables mediante
 `rsdd init --adapter <claude|cursor|copilot|antigravity|agents-skills|claude-skills|all>`
 en `.agents/skills/` y `.claude/skills/`, apuntando a `AGENTS.md`,
 `spec/CONSTITUTION.md` y `spec/STATE.md` sin duplicar la normativa de `/spec`.
@@ -173,7 +174,7 @@ en `.agents/skills/` y `.claude/skills/`, apuntando a `AGENTS.md`,
 - Escenario: instalación de Agent Skills estándar
   - Given un proyecto nuevo o existente
   - When se ejecuta `rsdd init --adapter agents-skills --adapter claude-skills`
-  - Then copia las 4 skills `SKILL.md` en `.agents/skills/` y `.claude/skills/` sin sobrescribir archivos existentes sin `--force`
+  - Then copia las 5 skills `SKILL.md` en `.agents/skills/` y `.claude/skills/` sin sobrescribir archivos existentes sin `--force`
 
 - Escenario: degradación limpia
   - Given un proyecto que elimina los adaptadores de IDE o skills
@@ -223,3 +224,4 @@ en `.agents/skills/` y `.claude/skills/`, apuntando a `AGENTS.md`,
 | 001-evidencia-ejecutable | 2026-11-26 | Supuestos del agente con evidencia |
 | 013-adaptadores-ide-y-docs-en | 2026-11-28 | Fusión automática de deltas |
 | 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |
+| 019-skill-implement-y-flujo-sin-codigo | 2026-11-30 | Fusión automática de deltas |

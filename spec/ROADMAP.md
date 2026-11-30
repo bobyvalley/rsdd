@@ -141,6 +141,17 @@
 - Cambios incluidos:
   - [x] `018-ratchet-detect-y-diff-hash` (Nivel 2)
 
+## Fase 14: `v1.9.0` — Skill `rsdd-implement` y flujo completo delegado en agentes
+
+- Objetivo verificable: 5.ª *Agent Skill* estándar `rsdd-implement` (Paso 7 y
+  modo *Implementation Repair Brief*) instalada vía `rsdd init --adapter` y
+  empaquetada en `pyproject.toml`, más escenario oficial de desarrollo sin
+  código manual (`AGT-R08`).
+- Estado: DONE
+- Dependencias: Fase 13 completada.
+- Cambios incluidos:
+  - [x] `019-skill-implement-y-flujo-sin-codigo` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

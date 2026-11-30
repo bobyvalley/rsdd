@@ -58,7 +58,7 @@ ADAPTER_SPECS: dict[str, tuple[str, str]] = {
     "antigravity": ("antigravity/SKILL.md", ".agent/skills/rsdd/SKILL.md"),
 }
 
-SKILL_NAMES = ("rsdd-bootstrap", "rsdd-propose", "rsdd-review", "rsdd-close")
+SKILL_NAMES = ("rsdd-bootstrap", "rsdd-propose", "rsdd-implement", "rsdd-review", "rsdd-close")
 
 SKILL_ADAPTER_TARGETS: dict[str, str] = {
     "agents-skills": ".agents/skills",

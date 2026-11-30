@@ -141,17 +141,42 @@ Suele quedarse en Nivel 1.
 - PRD y `ROADMAP.md` a nivel producto; grupo de arquitectura revisando ADRs
   transversales.
 
-### 2.4 Equipo de agentes autónomos (con humano en producto)
+### 2.4 Equipo de agentes autónomos (desarrollo sin código manual)
 
-**Reglas:**
+Es posible operar R-SDD **sin que el humano escriba código ni redacte prompts
+técnicos manualmente**, delegando toda la ejecución en las 5 *Agent Skills*
+estándar (`rsdd init --adapter agents-skills` / `claude-skills`) o en un
+runtime externo `Runtime-Compliant`:
 
-- Separar roles con mínimo privilegio y sandbox (ver
-  [`06-agentes.md`](06-agentes.md)).
-- El humano responde preguntas (Paso 3), aprueba propuestas Nivel 2+ (Paso 6),
-  resuelve escalados y acepta el cierre.
-- Un orquestador asigna tareas sin colisiones de dominio.
-- El implementador nunca edita specs ni tests de aceptación.
-- El revisor trabaja con contexto limpio.
+1. **Ciclo completo en 5 skills**:
+   - `rsdd-bootstrap` (Paso 0: detecta stack con `rsdd detect` y monta `/spec`)
+     → `rsdd-propose` (Pasos 1–6: riesgo, aclaración, diseño, deltas y tareas)
+     → `rsdd-implement` (Paso 7: ejecuta `tasks.md` respetando alcance y Capa 1)
+     → `rsdd-review` (Capa 3 en sesión limpia: `review pack` + veredicto)
+     → `rsdd-close` (Pasos 8–9: `evidence.md`, `archive` y `conformance`).
+   - Si `rsdd-review` devuelve `revise` o `block`, su *Implementation Repair
+     Brief* se entrega directamente a `rsdd-implement` en sesión limpia.
+2. **Las 4 responsabilidades irrenunciables del humano**:
+   - Responder preguntas abiertas (`NEEDS_CONTEXT`) sobre producto o negocio.
+   - Aprobar propuestas Nivel 2+ (Paso 6) y decisiones irreversibles (`B=2`, `E=2`).
+   - Validar el comportamiento observable (o revisar `evidence.md` / [`packs/studio/`](../packs/studio/README.md)).
+   - Decidir publicaciones, releases y despliegues.
+3. **Capa 1 reforzada como ojos técnicos**:
+   - Exigir tests de comportamiento y E2E en flujos visibles desde el primer
+     cambio, junto con `rsdd lint` (o `--baseline` en *brownfield*),
+     `rsdd review check-scope` (`SPEC-DRIFT-DURING-BUILD`) y
+     `rsdd conformance --verify-diff-hash`.
+   - Para eliminar incluso el cambio manual de sesión entre `implement` y
+     `review`, conecta un runtime `Runtime-Compliant` mediante `rsdd change export`
+     y `rsdd evidence build`.
+4. **Límite honesto**:
+   - En bloqueos complejos de *brownfield* legacy (2–3 fallos consecutivos →
+     `BLOCKED`), el agente se detiene: divide el cambio en partes más pequeñas o
+     incorpora apoyo técnico puntual para desbloquear la causa raíz.
+5. **Reglas base**:
+   - Separar roles con mínimo privilegio y sandbox (ver [`06-agentes.md`](06-agentes.md)).
+   - El implementador nunca edita specs aprobadas ni tests de aceptación.
+   - El revisor trabaja siempre con contexto limpio.
 
 ## 3. Tabla de decisión rápida
 

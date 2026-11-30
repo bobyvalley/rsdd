@@ -54,10 +54,10 @@ python -m unittest discover -s packs/toolkit/cli -p "test_*.py" -v
 ## 3. Adaptadores ligeros y *Agent Skills* (`adapters/` y `skills/`)
 
 Plantillas mínimas para Claude Code, Cursor, GitHub Copilot y Antigravity
-([`adapters/README.md`](adapters/README.md)), y 4 *Agent Skills* estándar
-(`agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-review`, `rsdd-close`)
-instalables en `.agents/skills/` y `.claude/skills/` sin duplicar `/spec`
-(`AGT-R08`, [`skills/README.md`](skills/README.md)).
+([`adapters/README.md`](adapters/README.md)), y 5 *Agent Skills* estándar
+(`agentskills.io`: `rsdd-bootstrap`, `rsdd-propose`, `rsdd-implement`,
+`rsdd-review`, `rsdd-close`) instalables en `.agents/skills/` y `.claude/skills/`
+sin duplicar `/spec` (`AGT-R08`, [`skills/README.md`](skills/README.md)).
 
 ## 4. GitHub Composite Action (`action/`)
 
