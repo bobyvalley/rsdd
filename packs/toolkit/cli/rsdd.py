@@ -576,6 +576,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_metrics = sub.add_parser("metrics", help="Calcula métricas de verificación (VER-R07) en solo lectura")
     p_metrics.add_argument("--spec-dir", default="spec")
+    p_metrics.add_argument("--max-wip", type=int, default=3, help="Límite máximo recomendado de cambios activos simultáneos (0 desactiva alerta)")
     p_metrics.add_argument("--json", action="store_true", help="Salida en formato JSON")
     p_metrics.add_argument("--out", default="", help="Ruta opcional para guardar el reporte")
 
@@ -799,7 +800,7 @@ def main(argv: list[str] | None = None) -> int:
         if not spec_dir.is_dir():
             print(f"ERROR: no existe {spec_dir}", file=sys.stderr)
             return 1
-        metrics = rsdd_engine.compute_metrics(spec_dir)
+        metrics = rsdd_engine.compute_metrics(spec_dir, max_active_wip=args.max_wip)
         output_text = (
             json.dumps(metrics, ensure_ascii=False, indent=2)
             if args.json

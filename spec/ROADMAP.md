@@ -152,6 +152,16 @@
 - Cambios incluidos:
   - [x] `019-skill-implement-y-flujo-sin-codigo` (Nivel 2)
 
+## Fase 15: `v1.10.0` — Escaneo de secretos en `rsdd lint` y alerta WIP en `rsdd metrics`
+
+- Objetivo verificable: detección ligera de secretos en `/spec` activo y tests
+  (`SPEC-SECRET-LEAK` / `TEST-SECRET-LEAK` sin exponer valores) y alerta de
+  límite WIP en `rsdd metrics --max-wip` (`VER-R07`, `VER-R12`).
+- Estado: DONE
+- Dependencias: Fase 14 completada.
+- Cambios incluidos:
+  - [x] `020-secretos-lint-y-alerta-wip` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

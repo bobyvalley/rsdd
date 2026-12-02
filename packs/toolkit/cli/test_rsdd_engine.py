@@ -1300,6 +1300,57 @@ class RsddEngineTests(unittest.TestCase):
             )
             self.assertTrue(any("no coincide" in e for e in bad_rep.errors), bad_rep.errors)
 
+    def test_lint_quality_detects_secret_leaks_without_echoing_value(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            fake_key = "sk-" + "a" * 24
+            fake_aws = "AKIA" + "1" * 16
+            (spec_dir / "changes" / "001-auth-hardening" / "log.md").write_text(
+                f"# LOG\n\nToken de prueba: {fake_key}\n",
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests" / "test_secret_sample.py").write_text(
+                "import unittest\n\n"
+                "class SecretTests(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                f"        key = '{fake_aws}'\n"
+                "        self.assertTrue(bool(key))\n",
+                encoding="utf-8",
+            )
+            res = rsdd_engine.lint_quality(spec_dir, root)
+            spec_codes = {f["code"] for f in res["spec_findings"]}  # type: ignore[index]
+            test_codes = {f["code"] for f in res["test_findings"]}  # type: ignore[index]
+            self.assertIn("SPEC-SECRET-LEAK", spec_codes)
+            self.assertIn("TEST-SECRET-LEAK", test_codes)
+            all_details = " ".join(
+                str(f["detail"]) for f in [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
+            )
+            self.assertNotIn(fake_key, all_details)
+            self.assertNotIn(fake_aws, all_details)
+
+    def test_compute_metrics_alerts_when_active_changes_exceed_wip_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            for cid in ("002-extra-a", "003-extra-b"):
+                ch = spec_dir / "changes" / cid
+                ch.mkdir(parents=True)
+                (ch / "proposal.md").write_text("# PROPOSAL\nNivel 1\n", encoding="utf-8")
+
+            m_alert = rsdd_engine.compute_metrics(spec_dir, max_active_wip=2)
+            self.assertEqual(m_alert["changes"]["max_wip"], 2)  # type: ignore[index]
+            self.assertTrue(
+                any("límite WIP 2" in str(a) for a in m_alert["alerts"]),  # type: ignore[attr-defined]
+                m_alert["alerts"],
+            )
+
+            m_ok = rsdd_engine.compute_metrics(spec_dir, max_active_wip=3)
+            self.assertFalse(
+                any("límite WIP" in str(a) for a in m_ok["alerts"]),  # type: ignore[attr-defined]
+                m_ok["alerts"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,20 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.10.0] — 2026-12-02
+
+### Añadido
+
+- **Escaneo ligero de secretos en `rsdd lint` (`VER-R12`, `INV-04`)**: detecta
+  patrones de alta confianza (`sk-...`, `gh[pousr]_...`, `AKIA...`,
+  `BEGIN ... PRIVATE KEY`) en `/spec` activo (`SPEC-SECRET-LEAK`, `HIGH`) y en
+  tests (`TEST-SECRET-LEAK`, `HIGH`) sin imprimir el valor del secreto en logs.
+- **Alerta de límite WIP en `rsdd metrics` (`VER-R07`)**: nuevo parámetro
+  `--max-wip` (por defecto `3`) y campo `changes.max_wip`, emitiendo alerta
+  cuando los cambios activos simultáneos superan el límite.
+- Actualización de documentación ES/EN y 3 nuevos tests en
+  `test_rsdd_engine.py` y `test_rsdd_cli.py`.
+
 ## [1.9.0] — 2026-11-30
 
 ### Añadido

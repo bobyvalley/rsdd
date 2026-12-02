@@ -43,16 +43,18 @@ sections:
 - **Role separation**: in multi-agent setups, the implementer never edits specs
   or acceptance tests, and the reviewer operates in a clean read-only context.
 
-### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`–`v1.8.0`)
+### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`–`v1.10.0`)
 
 `Toolkit` adds read-only helpers to raise the deterministic floor without
 replacing Layer 3 human/independent review (`VER-R12`, `VER-R11`):
 
 - `rsdd detect`: read-only stack/linter/CI discovery proposing Layer 1 gates for
   `spec/CONSTITUTION.md`.
-- `rsdd lint`: flags trivial/ambiguous scenarios and fake-green tests (tautologies
-  and assertion-free Python tests via `ast`), with strict brownfield ratchet
-  support (`--baseline` / `--update-baseline` using line-independent fingerprints).
+- `rsdd lint`: flags trivial/ambiguous scenarios, fake-green tests (tautologies
+  and assertion-free Python tests via `ast`), and high-confidence secret leaks
+  in active `/spec` or tests (`SPEC-SECRET-LEAK` / `TEST-SECRET-LEAK`, without
+  echoing values), with strict brownfield ratchet support (`--baseline` /
+  `--update-baseline`).
 - `rsdd conformance --change <id> --verify-diff-hash`: recomputes `sha256` of
   `git diff base..head` to ensure frozen candidate evidence has not gone stale.
 - `rsdd review check-scope <id>`: verifies diffs against `allowed_paths`,

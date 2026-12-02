@@ -1164,7 +1164,7 @@ def check_runtime_conformance(
     return report
 
 
-def compute_metrics(spec_dir: Path) -> dict[str, object]:
+def compute_metrics(spec_dir: Path, *, max_active_wip: int = 3) -> dict[str, object]:
     """Calcula métricas de verificación (VER-R07) en modo solo lectura sobre /spec."""
     specs_dir = spec_dir / "specs"
     living_specs = (
@@ -1284,6 +1284,10 @@ def compute_metrics(spec_dir: Path) -> dict[str, object]:
         alerts.append(f"{delta_reqs_uncovered} requisito(s) delta sin fila en Matriz de aceptación")
     if rate_pct > 25.0:
         alerts.append(f"Tasa de reescalado elevada ({rate_pct}%)")
+    if max_active_wip > 0 and len(active_dirs) > max_active_wip:
+        alerts.append(
+            f"Demasiados cambios activos simultáneos ({len(active_dirs)} > límite WIP {max_active_wip}): cierra o archiva cambios antes de abrir nuevos"
+        )
 
     return {
         "metrics_version": "1.0",
@@ -1292,6 +1296,7 @@ def compute_metrics(spec_dir: Path) -> dict[str, object]:
         "changes": {
             "active": len(active_dirs),
             "archived": len(archived_dirs),
+            "max_wip": max_active_wip,
             "by_level": by_level,
         },
         "size": {
@@ -1359,6 +1364,10 @@ AMBIGUOUS_SPEC_RE = re.compile(
     re.IGNORECASE,
 )
 
+SECRET_LEAK_RE = re.compile(
+    r"(?:\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----)"
+)
+
 
 def _ast_call_name(node: ast.AST) -> str:
     if isinstance(node, ast.Name):
@@ -1414,14 +1423,38 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                         }
                     )
             if (stripped.startswith("Descripción:") or (scen_m and scen_m.group(1) == "Then")) and AMBIGUOUS_SPEC_RE.search(line):
-                if not re.search(r"(\d|<|>|%|\bms\b)", line, re.IGNORECASE):
+                    if not re.search(r"(\d|<|>|%|\bms\b)", line, re.IGNORECASE):
+                        spec_findings.append(
+                            {
+                                "severity": "LOW",
+                                "code": "SPEC-AMBIGUOUS-TERM",
+                                "file": rel_sf,
+                                "line": lineno,
+                                "detail": f"Término ambiguo sin umbral numérico en '{stripped[:80]}'",
+                            }
+                        )
+
+    if spec_dir.is_dir():
+        for md_file in sorted(spec_dir.rglob("*.md")):
+            try:
+                rel_spec = md_file.relative_to(spec_dir).as_posix()
+            except ValueError:
+                rel_spec = md_file.name
+            if rel_spec.startswith("archive/") or "/archive/" in rel_spec:
+                continue
+            try:
+                rel_md = md_file.relative_to(root).as_posix()
+            except ValueError:
+                rel_md = str(md_file)
+            for lineno, line in enumerate(rsdd_check.read(md_file).splitlines(), start=1):
+                if SECRET_LEAK_RE.search(line):
                     spec_findings.append(
                         {
-                            "severity": "LOW",
-                            "code": "SPEC-AMBIGUOUS-TERM",
-                            "file": rel_sf,
+                            "severity": "HIGH",
+                            "code": "SPEC-SECRET-LEAK",
+                            "file": rel_md,
                             "line": lineno,
-                            "detail": f"Término ambiguo sin umbral numérico en '{stripped[:80]}'",
+                            "detail": "Posible secreto o credencial detectado (prohibido por INV-04)",
                         }
                     )
 
@@ -1440,11 +1473,26 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
             except ValueError:
                 rel_tf = str(tf)
 
+            try:
+                tf_text = tf.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for lineno, line in enumerate(tf_text.splitlines(), start=1):
+                if SECRET_LEAK_RE.search(line):
+                    test_findings.append(
+                        {
+                            "severity": "HIGH",
+                            "code": "TEST-SECRET-LEAK",
+                            "file": rel_tf,
+                            "line": lineno,
+                            "detail": "Posible secreto o credencial detectado en test (prohibido por INV-04)",
+                        }
+                    )
+
             if is_py_test:
                 try:
-                    src = tf.read_text(encoding="utf-8", errors="replace")
-                    tree = ast.parse(src, filename=str(tf))
-                except (OSError, SyntaxError):
+                    tree = ast.parse(tf_text, filename=str(tf))
+                except SyntaxError:
                     continue
                 for node in ast.walk(tree):
                     if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

@@ -15,7 +15,7 @@ a data migration or public contract does.
 The specification is the primary artifact. Code is derived from it and verified
 against it. State lives in versioned files inside the repository, not in chat.
 
-Status: `v1.9.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
+Status: `v1.10.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
 engine, concurrency, metrics, IDE adapters, `rsdd lint`/`review`, executable
 example [`examples/todo-api/`](examples/todo-api/), and PyPI packaging).
 

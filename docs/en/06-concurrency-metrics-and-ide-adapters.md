@@ -29,14 +29,14 @@ merge conflicts:
 Read-only extraction of `VER-R07` health indicators from `/spec`:
 
 ```bash
-rsdd metrics --spec-dir spec
+rsdd metrics --spec-dir spec [--max-wip 3]
 rsdd metrics --spec-dir spec --json --out metrics.json
 ```
 
-Reports living domains, requirement counts, active/archived changes, average/max
-`tasks.md` size (flagging `>15` tasks per `ART-NF03`), rescaling rate,
-traceability gaps, review findings (`fixed`/`accepted`/`rejected`), and open
-debt items.
+Reports living domains, requirement counts, active/archived changes (alerting
+when active WIP exceeds `--max-wip`), average/max `tasks.md` size (flagging
+`>15` tasks per `ART-NF03`), rescaling rate, traceability gaps, review findings
+(`fixed`/`accepted`/`rejected`), and open debt items.
 
 ---
 

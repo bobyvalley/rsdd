@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-30 (cambio 018-ratchet-detect-y-diff-hash)
+Última sincronización: 2026-12-02 (cambio 020-secretos-lint-y-alerta-wip)
 
 ## 1. Propósito y fronteras
 
@@ -120,9 +120,10 @@ escribir un postmortem breve y actualizar `STATE.md`.
 
 Descripción: el método define métricas útiles para detectar problemas:
 escenarios sin test, tareas sin verificación, reaperturas por regresión, tasa
-de reescalado, tamaño de cambios (alerta `>15` tareas según `ART-NF03`) y
-distribución de hallazgos. El Toolkit provee `rsdd metrics` (solo lectura sobre
-`/spec`, salida Markdown o `--json`) para calcularlas de forma reproducible.
+de reescalado, tamaño de cambios (alerta `>15` tareas según `ART-NF03`), límite
+WIP de cambios activos simultáneos (`--max-wip`, por defecto `3`) y distribución
+de hallazgos. El Toolkit provee `rsdd metrics` (solo lectura sobre `/spec`,
+salida Markdown o `--json`) para calcularlas de forma reproducible.
 
 - Escenario: métricas disponibles
   - Given un proyecto con varios cambios cerrados
@@ -131,8 +132,13 @@ distribución de hallazgos. El Toolkit provee `rsdd metrics` (solo lectura sobre
 
 - Escenario: cálculo determinista mediante `rsdd metrics`
   - Given `/spec` con specs vivas, cambios activos/archivados y expedientes `evidence.md`
-  - When se ejecuta `rsdd metrics [--spec-dir spec] [--json] [--out reporte.md]`
+  - When se ejecuta `rsdd metrics [--spec-dir spec] [--max-wip N] [--json] [--out reporte.md]`
   - Then calcula tamaño medio/máximo, tasa de reescalado, cobertura de matriz/verificación, hallazgos y alertas accionables sin modificar `/spec`
+
+- Escenario: alerta de límite WIP en rsdd metrics
+  - Given más cambios activos simultáneos en `spec/changes/` que el umbral `--max-wip`
+  - When se ejecuta `rsdd metrics`
+  - Then incluye `max_wip` en `changes` y emite una alerta accionable recomendando cerrar o archivar cambios antes de abrir nuevos
 
 - Escenario: métricas como burocracia
   - Given un equipo que recopila métricas sin accionar
@@ -304,15 +310,17 @@ sin dependencias con `--version` y suite ejecutable de conformidad en
 
 Descripción: el Toolkit provee auditoría estática determinista sobre specs y
 tests (`rsdd lint`, con soporte de trinquete *ratchet* mediante `--baseline` y
-`--update-baseline` para adopción gradual en *brownfield*), detección automática
-de stack y puertas de Capa 1 en solo lectura (`rsdd detect`), verificación de
-alcance y deriva de spec sobre el diff (`rsdd review check-scope`, con
-`--allow-spec-drift` explícito para cierre) y compilación de un paquete
-adversarial de contexto limpio para Capa 3 (`rsdd review pack` con 6 preguntas
-adversariales incluyendo falsabilidad, checklist de seguridad acotada al diff
-cuando `E >= 1` y plantilla estructurada de *Implementation Repair Brief* para
-veredictos `revise` o `block`), elevando el suelo determinista sin sustituir la
-revisión independiente humana o de agente limpio.
+`--update-baseline` para adopción gradual en *brownfield*, y escaneo ligero de
+secretos `SPEC-SECRET-LEAK` / `TEST-SECRET-LEAK` sin exponer el valor según
+`INV-04`), detección automática de stack y puertas de Capa 1 en solo lectura
+(`rsdd detect`), verificación de alcance y deriva de spec sobre el diff
+(`rsdd review check-scope`, con `--allow-spec-drift` explícito para cierre) y
+compilación de un paquete adversarial de contexto limpio para Capa 3
+(`rsdd review pack` con 6 preguntas adversariales incluyendo falsabilidad,
+checklist de seguridad acotada al diff cuando `E >= 1` y plantilla estructurada
+de *Implementation Repair Brief* para veredictos `revise` o `block`), elevando
+el suelo determinista sin sustituir la revisión independiente humana o de agente
+limpio.
 
 - Escenario: escenario trivial o ambiguo en spec
   - Given una spec con un `Then` vacío/trivial o un término ambiguo sin métrica numérica
@@ -323,6 +331,11 @@ revisión independiente humana o de agente limpio.
   - Given un test con aserción tautológica o una función de test Python sin aserciones (`ast`)
   - When se ejecuta `rsdd lint`
   - Then reporta hallazgo `TEST-TAUTOLOGY` (`HIGH`) o `TEST-NO-ASSERTION` (`MEDIUM`)
+
+- Escenario: fuga de secreto en spec o tests
+  - Given un archivo `.md` en `/spec` activo o un archivo de test con una clave o credencial (`sk-...`, `ghp_...`, `AKIA...`, `PRIVATE KEY`)
+  - When se ejecuta `rsdd lint`
+  - Then reporta hallazgo `SPEC-SECRET-LEAK` o `TEST-SECRET-LEAK` (`HIGH`) sin imprimir el valor del secreto en la salida
 
 - Escenario: trinquete de lint en brownfield (--baseline y --update-baseline)
   - Given un proyecto con deuda heredada capturada en un archivo baseline JSON
@@ -408,3 +421,4 @@ revisión independiente humana o de agente limpio.
 | 016-checks-antipatrones-y-falsabilidad | 2026-11-30 | Fusión automática de deltas |
 | 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |
 | 018-ratchet-detect-y-diff-hash | 2026-11-30 | Fusión automática de deltas |
+| 020-secretos-lint-y-alerta-wip | 2026-12-02 | Fusión automática de deltas |

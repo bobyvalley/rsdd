@@ -494,6 +494,16 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc_upd, 0)
             self.assertEqual(rc_base, 0)
 
+    def test_metrics_cli_max_wip_option(self) -> None:
+        import json
+
+        out_m = io.StringIO()
+        with redirect_stdout(out_m):
+            rc_m = rsdd.main(["metrics", "--spec-dir", str(REPO_ROOT / "spec"), "--max-wip", "2", "--json"])
+        self.assertEqual(rc_m, 0)
+        data = json.loads(out_m.getvalue())
+        self.assertEqual(data["changes"]["max_wip"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -158,12 +158,13 @@ Si usas el pack opcional `Toolkit`, puedes calcular estas métricas en modo solo
 lectura desde `/spec` sin añadir burocracia manual:
 
 ```bash
-python packs/toolkit/cli/rsdd.py metrics --spec-dir spec
+python packs/toolkit/cli/rsdd.py metrics --spec-dir spec [--max-wip 3]
 python packs/toolkit/cli/rsdd.py metrics --spec-dir spec --json --out metrics.json
 ```
 
-Usa las alertas (por ejemplo, cambios con `>15` tareas o tasa alta de
-reescalado) para ajustar el tamaño o la descomposición de los siguientes cambios.
+Usa las alertas (por ejemplo, cambios con `>15` tareas, demasiados cambios
+activos simultáneos por encima de `--max-wip` o tasa alta de reescalado) para
+ajustar el tamaño o la descomposición de los siguientes cambios.
 
 ## 8. Antipatrones de verificación
 
@@ -196,9 +197,11 @@ python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
 - `rsdd detect` inspecciona el repositorio en modo solo lectura y sugiere las
   puertas de Capa 1 para `spec/CONSTITUTION.md`.
 - `rsdd lint` detecta escenarios vacíos/triviales, términos ambiguos sin umbral
-  numérico y tests con verde falso (tautologías o funciones Python sin
-  aserciones vía `ast`); en proyectos *brownfield* soporta `--baseline` y
-  `--update-baseline` como trinquete estricto.
+  numérico, posibles secretos/credenciales (`SPEC-SECRET-LEAK`/`TEST-SECRET-LEAK`,
+  sin imprimir el valor en logs según `INV-04`) y tests con verde falso
+  (tautologías o funciones Python sin aserciones vía `ast`); en proyectos
+  *brownfield* soporta `--baseline` y `--update-baseline` como trinquete
+  estricto.
 - `rsdd conformance --verify-diff-hash` recomputa el `sha256` de
   `git diff base..head` para verificar que el candidato congelado en
   `evidence.md` sigue intacto.
