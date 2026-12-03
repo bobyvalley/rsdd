@@ -53,6 +53,12 @@ desmentido se corrige en la evidencia y se informa del impacto.
 - Si una tarea falla la verificación 2–3 veces seguidas.
 - Si aparece un riesgo no previsto que obligue a reescalar.
 
+## 3.1 Computar en lugar de predecir y ejecución atómica
+
+- **Computar antes que predecir**: para cualquier transformación mecánica (scaffolding, validación de esquemas, codemods, compilación de manifiestos o formateo), invoca herramientas o scripts deterministas (`rsdd`, linters, compiladores) en lugar de generar el resultado token a token.
+- **Puerta previa al Paso 7**: antes de escribir código, valida la completitud del cambio con `rsdd change ready-check <id>`.
+- **Ejecución atómica con feedback real**: ejecuta una tarea cada vez, valida contra `stdout`/`stderr` real de las puertas de Capa 1 y corrige fallos puntuales antes de avanzar (deteniéndote en `BLOCKED` tras 2–3 fallos consecutivos).
+
 ### El agente tiene PROHIBIDO
 
 - Modificar specs o tests de aceptación para hacer pasar una prueba.
@@ -84,6 +90,7 @@ mismo PR.
 ## 5. Mínimo privilegio y sandbox
 
 - Cada agente escribe solo en su ámbito.
+- `proposal.md` permite declarar opcionalmente `Red (opcional)` (`none` | `local` | `restricted`) y `Comandos permitidos (opcional)` para que un runtime externo aplique mínimo privilegio en su sandbox vía `rsdd change export`.
 - El implementador no puede editar `/spec` ni tests de aceptación.
 - El acceso a secretos es explícito y temporal.
 - Los comandos destructivos se ejecutan solo en entornos aislados.

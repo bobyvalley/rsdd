@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-12-03 (cambio 021-parent-granularidad-y-evidence-input)
+Última sincronización: 2026-12-04 (cambio 022-ready-check-permisos-y-traza)
 
 ## 1. Propósito y fronteras
 
@@ -251,17 +251,22 @@ un cambio activo o épica existente sin ciclos ni referencias a `spec/archive/`
 (bloqueando `close-check` si un padre tiene hijos activos), que las
 dependencias de `tasks.md` forman un grafo acíclico con IDs válidos y emite
 aviso si `log.md` conserva placeholders de plantilla. El Toolkit provee
-compilación determinista Markdown → JSON (`change export`, filtrando
-placeholders y exportando `"parent"`), sincronización determinista de
-`STATE.md` (`state sync [--check]`), fusión/archivo atómico de Paso 9
-(`change archive`, creando specs vivas nuevas desde plantilla si no existen,
-sellando `log.md`, `evidence.md`, checklist de `tasks.md`, limpiando `STATE.md`
-y registrando el evento en `## 2. Última acción relevante`), generación de
-`evidence.md` desde resultados reales validados contra el contrato versionado
-`evidence-input.v1` (`evidence build`, `schema_version: "1.0"`, con `sha256`
-del diff cuando hay repo Git, actualización opcional de `tasks.md` y salida JSON
-`Esquema C`), verificación criptográfica opcional de la huella `sha256` del
-candidato congelado (`rsdd conformance --verify-diff-hash`), CLI empaquetable
+validación previa a implementación (`rsdd change ready-check <id> [--json]`
+comprobando completitud de `proposal.md`, `APPROVED` en Nivel 2+, cero preguntas
+abiertas, cobertura completa de requisitos delta en `tasks.md` y cero hallazgos
+`HIGH` de calidad/secretos), compilación determinista Markdown → JSON
+(`change export`, filtrando placeholders y exportando `"parent"` y
+`"permissions"` con `network` y `allowed_commands`), sincronización
+determinista de `STATE.md` (`state sync [--check]`), fusión/archivo atómico de
+Paso 9 (`change archive`, creando specs vivas nuevas desde plantilla si no
+existen, sellando `log.md`, `evidence.md`, checklist de `tasks.md`, limpiando
+`STATE.md` y registrando el evento en `## 2. Última acción relevante`),
+generación de `evidence.md` desde resultados reales validados contra el contrato
+versionado `evidence-input.v1` (`evidence build`, `schema_version: "1.0"`, con
+`sha256` del diff cuando hay repo Git, actualización opcional de `tasks.md`,
+sección opcional `## 9. Traza de ejecución` para `execution_trace` y salida
+JSON `Esquema C`), verificación criptográfica opcional de la huella `sha256`
+del candidato congelado (`rsdd conformance --verify-diff-hash`), CLI empaquetable
 sin dependencias con `--version` y suite ejecutable de conformidad en
 `contracts/conformance/`.
 
@@ -319,6 +324,21 @@ sin dependencias con `--version` y suite ejecutable de conformidad en
   - Given un cambio con `evidence.md` que registra `sha256` de `git diff base..head`
   - When se ejecuta `rsdd conformance --change <id> --verify-diff-hash`
   - Then pasa si el `sha256` recomputado coincide con el árbol Git actual y falla si falta o fue alterado
+
+- Escenario: puerta de preparación previa a implementación (ready-check)
+  - Given un cambio activo con propuesta incompleta, sin `APPROVED` en Nivel 2+, preguntas abiertas, deltas sin tarea o hallazgo `HIGH`
+  - When se ejecuta `rsdd change ready-check <id> [--json]`
+  - Then devuelve código `1` con los errores detectados; y si el cambio está completo y limpio, devuelve código `0`
+
+- Escenario: exportación de permisos declarativos de sandbox en change export
+  - Given un `proposal.md` que declara `Red (opcional)` y `Comandos permitidos (opcional)` (o los omite)
+  - When se ejecuta `rsdd change export <id>`
+  - Then exporta `"permissions": {"network": ..., "allowed_commands": [...]}` manteniendo intacto `scope`
+
+- Escenario: traza de ejecución por tarea en evidence-input.v1
+  - Given un JSON de entrada para `evidence build` con `"execution_trace"` válido (incluyendo intentos previos con `exit_code != 0`)
+  - When se ejecuta `evidence build`
+  - Then valida la estructura, genera `## 9. Traza de ejecución` en `evidence.md` y propaga `"execution_trace"` al `Esquema C` sin falsos positivos en `rsdd_check.py`
 
 ### [VER-R12] Auditoría de calidad de specs/tests y paquete determinista de revisión independiente
 
@@ -443,3 +463,4 @@ revisión independiente humana o de agente limpio.
 | 018-ratchet-detect-y-diff-hash | 2026-11-30 | Fusión automática de deltas |
 | 020-secretos-lint-y-alerta-wip | 2026-12-02 | Fusión automática de deltas |
 | 021-parent-granularidad-y-evidence-input | 2026-12-03 | Fusión automática de deltas |
+| 022-ready-check-permisos-y-traza | 2026-12-04 | Fusión automática de deltas |

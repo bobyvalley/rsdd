@@ -83,3 +83,8 @@ Para consumir los requisitos y tareas en formato JSON determinista y generar
 R-SDD no especifica ni restringe la arquitectura interna del runtime: colas,
 workers, leases, sandboxes, modelos de LLM, SDKs ni interfaz gráfica quedan
 totalmente bajo responsabilidad del runtime externo.
+
+> Nota informativa: si `proposal.md` declara opcionalmente `Red (opcional)` o
+> `Comandos permitidos (opcional)`, `rsdd change export` los expone en
+> `permissions` (`network`, `allowed_commands`) para que el runtime externo
+> pueda aplicarlos como política de mínimo privilegio en su sandbox.

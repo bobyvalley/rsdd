@@ -173,6 +173,17 @@
 - Cambios incluidos:
   - [x] `021-parent-granularidad-y-evidence-input` (Nivel 2)
 
+## Fase 17: `v1.12.0` — Puerta `ready-check`, permisos declarativos de sandbox y traza de ejecución
+
+- Objetivo verificable: puerta pre-implementación `rsdd change ready-check`,
+  permisos declarativos de sandbox (`permissions` en `proposal.md` y
+  `change export`), `execution_trace` opcional en `evidence-input.v1` y
+  principio *computar en lugar de predecir* (`VER-R11`, `AGT-R04`).
+- Estado: DONE
+- Dependencias: Fase 16 completada.
+- Cambios incluidos:
+  - [x] `022-ready-check-permisos-y-traza` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

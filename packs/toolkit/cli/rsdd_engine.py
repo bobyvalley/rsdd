@@ -205,7 +205,10 @@ def _extract_path_list(text: str, label_prefix: str) -> list[str]:
         if not s:
             return []
         lowered = s.lower()
-        if any(tok in lowered for tok in ("ninguna restricción", "lista de rutas")) or lowered in (
+        if any(
+            tok in lowered
+            for tok in ("ninguna restricción", "lista de rutas", "sin restricción", "lista de comandos")
+        ) or lowered in (
             "ninguno",
             "ninguna",
             "ninguno.",
@@ -249,6 +252,34 @@ def _extract_path_list(text: str, label_prefix: str) -> list[str]:
         if item not in deduped:
             deduped.append(item)
     return deduped
+
+
+VALID_NETWORK_POLICIES = ("none", "local", "restricted")
+
+
+def _extract_network_policy(text: str) -> str | None:
+    m = re.search(
+        r"^[ \t]*-\s*(?:Red|Network)[^:]*:(?P<rest>.*)$",
+        text,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if not m:
+        return None
+    raw = m.group("rest").strip().strip("` .").strip()
+    if not raw:
+        return None
+    low = raw.lower()
+    if (
+        low in ("ninguno", "ninguna", "sin restricción", "sin restriccion", "n/a", "-", "—")
+        or (raw.startswith("[") and raw.endswith("]"))
+        or "|" in raw
+    ):
+        return None
+    if low not in VALID_NETWORK_POLICIES:
+        raise ValueError(
+            f"Política de red inválida en proposal.md: '{raw}' (usa: {', '.join(VALID_NETWORK_POLICIES)})"
+        )
+    return low
 
 
 def _extract_bullet_items(section_text: str) -> list[str]:
@@ -348,6 +379,10 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
         "override": risk["override"],
         "objective": objective,
         "scope": scope,
+        "permissions": {
+            "network": _extract_network_policy(prop_text),
+            "allowed_commands": _extract_path_list(prop_text, "Comandos permitidos"),
+        },
         "acceptance_criteria": acceptance_criteria,
         "out_of_scope": out_of_scope,
         "axes": axes,
@@ -887,6 +922,23 @@ def validate_evidence_input(results: object) -> str:
         if not isinstance(findings_val, list) or not all(isinstance(item, dict) for item in findings_val):
             raise ValueError("'review.findings' debe ser una lista de objetos")
 
+    trace_val = results.get("execution_trace")
+    if trace_val is not None:
+        if not isinstance(trace_val, list) or not all(isinstance(item, dict) for item in trace_val):
+            raise ValueError("'execution_trace' debe ser una lista de objetos")
+        for item in trace_val:
+            task_id = item.get("task_id")
+            cmd = item.get("command")
+            exit_code = item.get("exit_code")
+            if not isinstance(task_id, str) or not task_id.strip():
+                raise ValueError("Cada elemento de 'execution_trace' debe incluir 'task_id' no vacío")
+            if not isinstance(cmd, str) or not cmd.strip():
+                raise ValueError("Cada elemento de 'execution_trace' debe incluir 'command' no vacío")
+            if isinstance(exit_code, bool) or not isinstance(exit_code, int):
+                raise ValueError("Cada elemento de 'execution_trace' debe incluir 'exit_code' entero")
+            if item.get("summary") is not None and not isinstance(item.get("summary"), str):
+                raise ValueError("'execution_trace[].summary' debe ser texto")
+
     return sv
 
 
@@ -989,6 +1041,24 @@ def build_evidence_with_summary(
     )
     domains = sorted(p.parent.name for p in (change_dir / "specs").glob("*/spec.md")) if (change_dir / "specs").is_dir() else []
 
+    execution_trace = results.get("execution_trace") or []
+    trace_section: list[str] = []
+    if execution_trace:
+        trace_rows = [
+            f"| {str(step['task_id']).strip()} | `{str(step['command']).strip()}` | {int(step['exit_code'])} | {str(step.get('summary', '')).strip() or '—'} |"
+            for step in execution_trace
+            if isinstance(step, dict)
+        ]
+        if trace_rows:
+            trace_section = [
+                "## 9. Traza de ejecución",
+                "",
+                "| Tarea | Comando | Exit | Resumen |",
+                "|---|---|---:|---|",
+                *trace_rows,
+                "",
+            ]
+
     content = "\n".join(
         [
             f"# EVIDENCE — [{change_id}]",
@@ -1057,6 +1127,7 @@ def build_evidence_with_summary(
             f"- Cambio archivado en: activo en `spec/changes/{change_id}/` (destino `spec/archive/{change_id}/`).",
             "- Versión / changelog: según corresponda.",
             "",
+            *trace_section,
         ]
     )
 
@@ -1093,6 +1164,7 @@ def build_evidence_with_summary(
         "matrix": matrix if isinstance(matrix, list) else [],
         "review": review if isinstance(review, dict) else {},
         "tasks_updated": tasks_updated,
+        "execution_trace": execution_trace if isinstance(execution_trace, list) else [],
     }
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)
@@ -2223,3 +2295,172 @@ def format_review_pack_markdown(pack: dict[str, object]) -> str:
         ]
     )
     return "\n".join(lines)
+
+
+def ready_check(
+    spec_dir: Path,
+    change_id: str,
+    *,
+    root: Path | None = None,
+) -> rsdd_check.Report:
+    """Comprueba si un cambio en spec/changes/<id> está listo para Paso 7 (Implementar)."""
+    repo_root = root if root is not None else spec_dir.parent
+    report = rsdd_check.Report()
+    change_dir = spec_dir / "changes" / change_id
+    if not change_dir.is_dir():
+        report.error(f"No existe el cambio {change_dir}")
+        return report
+
+    proposal = change_dir / "proposal.md"
+    if not proposal.is_file():
+        report.error(f"{change_id}: falta proposal.md")
+        return report
+
+    rsdd_check.check_proposal(change_dir, report)
+    prop_text = rsdd_check.read(proposal)
+    status_m = rsdd_check.STATUS.search(prop_text)
+    status = status_m.group(1) if status_m else None
+    level_m = rsdd_check.LEVEL_ROW.search(prop_text)
+    level = int(level_m.group(1)) if level_m else 0
+
+    if level >= 2 and status != "APPROVED":
+        report.error(
+            f"{change_id}/proposal.md: Nivel {level} requiere Estado: APPROVED antes de implementar (actual: {status or 'ninguno'})"
+        )
+
+    questions = rsdd_check.section(prop_text, "Preguntas abiertas")
+    if questions and ("[Pendiente]" in questions or re.search(r"-\s*\[ \]", questions)):
+        if status != "APPROVED":
+            report.error(f"{change_id}/proposal.md: quedan preguntas abiertas")
+
+    por_que = (rsdd_check.section(prop_text, "Por qué") or "").strip()
+    if not por_que or "[Contexto breve" in por_que:
+        report.error(f"{change_id}/proposal.md: falta contexto concreto en '## 1. Por qué'")
+
+    criterios = (rsdd_check.section(prop_text, "Criterios de aceptación") or "").strip()
+    if (
+        not criterios
+        or any(tok not in criterios for tok in ("Given", "When", "Then"))
+        or any(ph in criterios for ph in ("[nombre]", "Given [...]", "When [...]", "Then [...]"))
+    ):
+        report.error(
+            f"{change_id}/proposal.md: '## 5. Criterios de aceptación' incompleto o con placeholders Given/When/Then"
+        )
+
+    fuera = (rsdd_check.section(prop_text, "Fuera de alcance") or "").strip()
+    if not fuera or "[Qué queda" in fuera:
+        report.error(f"{change_id}/proposal.md: falta contenido concreto en '## 6. Fuera de alcance'")
+
+    parent_id = rsdd_check.parse_proposal_parent(prop_text)
+    if parent_id:
+        if parent_id == change_id:
+            report.error(f"{change_id}/proposal.md: Padre '{parent_id}' no puede apuntar a sí mismo")
+        elif (spec_dir / "archive" / parent_id).is_dir():
+            report.error(f"{change_id}/proposal.md: Padre '{parent_id}' ya está archivado en spec/archive/")
+        elif not (spec_dir / "changes" / parent_id).is_dir() and not rsdd_check._epic_exists(spec_dir, parent_id):
+            report.error(f"{change_id}/proposal.md: Padre '{parent_id}' no existe en spec/changes/ ni en spec/product/epics/")
+        else:
+            visited = {change_id}
+            curr: str | None = parent_id
+            while curr and (spec_dir / "changes" / curr).is_dir():
+                if curr in visited:
+                    report.error(f"{change_id}/proposal.md: ciclo detectado en jerarquía Padre ('{curr}')")
+                    break
+                visited.add(curr)
+                curr_prop = spec_dir / "changes" / curr / "proposal.md"
+                curr = rsdd_check.parse_proposal_parent(rsdd_check.read(curr_prop)) if curr_prop.is_file() else None
+
+    delta_ids = rsdd_check.check_deltas(spec_dir, change_dir, report)
+    specs_dir = change_dir / "specs"
+    if specs_dir.is_dir():
+        own_added: dict[str, set[str]] = {}
+        for df in sorted(specs_dir.glob("*/spec.md")):
+            parsed_own = rsdd_check.parse_delta_ids(rsdd_check.read(df))
+            if parsed_own["added"]:
+                own_added[df.parent.name] = set(parsed_own["added"])
+        if own_added:
+            changes_dir = spec_dir / "changes"
+            for other in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
+                if other.name == change_id or other.name.startswith((".", "_")):
+                    continue
+                other_specs = other / "specs"
+                if not other_specs.is_dir():
+                    continue
+                for dom, added_set in own_added.items():
+                    other_df = other_specs / dom / "spec.md"
+                    if not other_df.is_file():
+                        continue
+                    other_added = set(rsdd_check.parse_delta_ids(rsdd_check.read(other_df))["added"])
+                    for req_id in sorted(added_set & other_added):
+                        report.error(
+                            f"{change_id}: colisión ADDED '{req_id}' en dominio '{dom}' con el cambio activo '{other.name}'"
+                        )
+
+    tasks_file = change_dir / "tasks.md"
+    if not tasks_file.is_file():
+        report.error(f"{change_id}: falta tasks.md")
+    else:
+        rsdd_check.check_tasks(change_dir, report)
+        tasks_text = rsdd_check.read(tasks_file)
+        task_count = len(rsdd_check.TASK_LINE.findall(tasks_text))
+        if task_count == 0:
+            report.error(f"{change_id}/tasks.md: no se detectan tareas atómicas 'T01...'")
+        elif task_count > 15:
+            report.warn(
+                f"{change_id}/tasks.md: {task_count} tareas (>15 según ART-NF03); considera dividir con 'parent:'"
+            )
+        for req_id in delta_ids:
+            if req_id not in tasks_text:
+                report.error(
+                    f"{change_id}/tasks.md: requisito delta '{req_id}' sin tarea asociada en Cubre:"
+                )
+
+    design_file = change_dir / "design.md"
+    if level >= 2 and design_file.is_file():
+        design_text = rsdd_check.read(design_file)
+        if "[Arquitectura" in design_text or "[Componente 1]" in design_text:
+            report.warn(f"{change_id}/design.md: contiene placeholders de plantilla sin completar")
+
+    for md_file in sorted(change_dir.rglob("*.md")):
+        try:
+            rel_md = md_file.relative_to(repo_root).as_posix()
+        except ValueError:
+            rel_md = md_file.name
+        for lineno, line in enumerate(rsdd_check.read(md_file).splitlines(), start=1):
+            if SECRET_LEAK_RE.search(line):
+                report.error(
+                    f"{rel_md}:{lineno}: posible secreto o credencial detectado (SPEC-SECRET-LEAK, INV-04)"
+                )
+
+    if specs_dir.is_dir():
+        for sf in sorted(specs_dir.glob("*/spec.md")):
+            try:
+                rel_sf = sf.relative_to(repo_root).as_posix()
+            except ValueError:
+                rel_sf = str(sf)
+            in_fence = False
+            for lineno, line in enumerate(rsdd_check.read(sf).splitlines(), start=1):
+                stripped = line.strip()
+                if stripped.startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    continue
+                scen_m = re.match(r"^\s*-\s*(Given|When|Then)\s+(.*)$", line)
+                if scen_m:
+                    val = scen_m.group(2).strip()
+                    if (
+                        len(val) < 6
+                        or val.lower() in ("todo", "tbd", "...", "xxx")
+                        or (val.startswith("[") and val.endswith("]"))
+                    ):
+                        report.error(
+                            f"{rel_sf}:{lineno}: cláusula '{scen_m.group(1)}' vacía o trivial (SPEC-TRIVIAL-SCENARIO): '{val}'"
+                        )
+                if (stripped.startswith("Descripción:") or (scen_m and scen_m.group(1) == "Then")) and AMBIGUOUS_SPEC_RE.search(line):
+                    if not re.search(r"(\d|<|>|%|\bms\b)", line, re.IGNORECASE):
+                        report.warn(
+                            f"{rel_sf}:{lineno}: término ambiguo sin umbral numérico (SPEC-AMBIGUOUS-TERM)"
+                        )
+
+    return report

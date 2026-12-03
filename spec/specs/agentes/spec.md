@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Agentes
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-11-30 (cambio 019-skill-implement-y-flujo-sin-codigo)
+Última sincronización: 2026-12-04 (cambio 022-ready-check-permisos-y-traza)
 
 ## 1. Propósito y fronteras
 
@@ -80,7 +80,11 @@ irreversibles, y tiene prohibido falsear verificaciones.
 
 Descripción: en equipos multiagente se separan analista, arquitecto,
 planificador, implementador, testing, revisor y orquestador. El implementador no
-edita specs ni tests de aceptación; el revisor no implementa.
+edita specs ni tests de aceptación; el revisor no implementa. El mínimo
+privilegio puede declararse opcionalmente en `proposal.md` (`Red (opcional)` y
+`Comandos permitidos (opcional)`) para consumo de runtimes conformes vía
+`change export`, y el implementador prioriza computar mediante herramientas o
+scripts deterministas antes que predecir salidas mecánicas token a token.
 
 - Escenario: implementación
   - Given un cambio Nivel 2 aprobado
@@ -93,6 +97,16 @@ edita specs ni tests de aceptación; el revisor no implementa.
   - When el revisor lo audita
   - Then usa contexto limpio y solo lectura, y compara contra spec, deltas y
     constitución
+
+- Escenario: permisos declarativos de sandbox en proposal.md
+  - Given un cambio que declara `Red (opcional): none` y `Comandos permitidos (opcional): python, git`
+  - When se exporta el manifiesto del cambio
+  - Then el runtime recibe los permisos mínimos declarados en `permissions` para aplicarlos en su sandbox
+
+- Escenario: computar mediante herramientas deterministas
+  - Given una tarea con transformación mecánica o verificación reproducible
+  - When el agente implementa el Paso 7
+  - Then invoca scripts, codemods o comandos deterministas y valida con `stdout`/`stderr` real en lugar de predecir resultados token a token
 
 ### [AGT-R05] Puertas humanas
 
@@ -225,3 +239,4 @@ en `.agents/skills/` y `.claude/skills/`, apuntando a `AGENTS.md`,
 | 013-adaptadores-ide-y-docs-en | 2026-11-28 | Fusión automática de deltas |
 | 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |
 | 019-skill-implement-y-flujo-sin-codigo | 2026-11-30 | Fusión automática de deltas |
+| 022-ready-check-permisos-y-traza | 2026-12-04 | Fusión automática de deltas |

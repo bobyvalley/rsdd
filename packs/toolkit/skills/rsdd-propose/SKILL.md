@@ -18,4 +18,4 @@ Use this skill before coding any non-trivial request. Never write production cod
    - Every acceptance criterion (`Given/When/Then`) must be **falsifiable** (able to fail under a reproducible condition).
 5. **Create change artifacts** (`rsdd change new <slug> --level <1|2> --domains <d>`):
    - Complete `proposal.md` (`scope.allowed_paths`, `out_of_scope`, criteria), `design.md` (Level 2+), deltas in `specs/`, `tasks.md` (`Cubre:`, `Verificación:`, `Dependencias:`), and `log.md`.
-6. **Human gate (Step 6)**: present the plan and wait for explicit approval before implementation.
+6. **Human gate (Step 6)**: present the plan and wait for explicit approval before implementation. Once approved, run `rsdd change ready-check <id> --spec-dir spec` before starting `rsdd-implement`.

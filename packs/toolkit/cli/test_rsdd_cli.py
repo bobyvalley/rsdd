@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -529,6 +530,69 @@ class RsddCliTests(unittest.TestCase):
             self.assertEqual(rc_c, 0)
             child_prop = (spec_dir / "changes" / "002-login-part" / "proposal.md").read_text(encoding="utf-8")
             self.assertIn("Padre: 001-epic-auth", child_prop)
+
+    def test_change_ready_check_cli_text_and_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = root / "spec"
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(root), "--profile", "standard"])
+                rsdd.main(["change", "new", "demo", "--level", "2", "--domains", "auth", "--spec-dir", str(spec_dir)])
+
+            out_fail = io.StringIO()
+            with redirect_stdout(out_fail):
+                rc_fail = rsdd.main(
+                    ["change", "ready-check", "001-demo", "--spec-dir", str(spec_dir), "--root", str(root), "--json"]
+                )
+            self.assertEqual(rc_fail, 1)
+            payload_fail = json.loads(out_fail.getvalue())
+            self.assertFalse(payload_fail["ready"])
+            self.assertGreater(len(payload_fail["errors"]), 0)
+
+            ch = spec_dir / "changes" / "001-demo"
+            (ch / "proposal.md").write_text(
+                "# PROPOSAL — 001-demo\n\nAutor: dev | Fecha: 2026-12-04 | Estado: APPROVED\n\n"
+                "## 1. Por qué\nHabilitar bloqueo por intentos fallidos.\n\n"
+                "## 3. Clasificación de nivel (ejes A–E)\n"
+                "| Eje | Puntuación (0/1/2) | Justificación breve |\n|---|---|---|\n"
+                "| A. Alcance | 1 | Un dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n"
+                "| **Total y nivel** | **5 → Nivel 2** | No |\n\n"
+                "## 5. Criterios de aceptación\n- [AUTH-R01] Escenario: bloqueo\n"
+                "  - Given 4 intentos fallidos\n  - When falla el quinto intento\n  - Then bloquea la cuenta\n\n"
+                "## 6. Fuera de alcance\n- Recuperación por SMS.\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            (ch / "design.md").write_text("# DESIGN — 001-demo\n\nDiseño concreto sin placeholders.\n", encoding="utf-8")
+            (ch / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA SPEC — auth\n\n## ADDED\n\n### [AUTH-R01] Bloqueo temporal\n\n"
+                "Descripción: bloquea tras 5 intentos.\n\n"
+                "- Escenario: bloqueo\n  - Given 4 intentos fallidos\n  - When falla el quinto intento\n  - Then bloquea la cuenta 15 minutos\n",
+                encoding="utf-8",
+            )
+            (ch / "tasks.md").write_text(
+                "# TASKS — 001-demo\n\n- [ ] T01  Implementar bloqueo\n  Cubre: AUTH-R01\n  Verificación: python -m unittest\n  Dependencias: Ninguna\n  Asignable a: dev\n  Estado: PENDING\n",
+                encoding="utf-8",
+            )
+
+            out_ok = io.StringIO()
+            with redirect_stdout(out_ok):
+                rc_ok = rsdd.main(
+                    ["change", "ready-check", "001-demo", "--spec-dir", str(spec_dir), "--root", str(root)]
+                )
+            self.assertEqual(rc_ok, 0)
+            self.assertIn("listo para Paso 7", out_ok.getvalue())
+
+            out_ok_json = io.StringIO()
+            with redirect_stdout(out_ok_json):
+                rc_ok_json = rsdd.main(
+                    ["change", "ready-check", "001-demo", "--spec-dir", str(spec_dir), "--root", str(root), "--json"]
+                )
+            self.assertEqual(rc_ok_json, 0)
+            payload_ok = json.loads(out_ok_json.getvalue())
+            self.assertTrue(payload_ok["ready"])
+            self.assertEqual(payload_ok["errors"], [])
 
 
 if __name__ == "__main__":

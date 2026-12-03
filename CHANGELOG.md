@@ -10,6 +10,28 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.12.0] — 2026-12-04
+
+### Añadido
+
+- **Puerta previa a implementación (`rsdd change ready-check <id> [--json]`, `VER-R11`)**:
+  comprueba antes del Paso 7 que `proposal.md` está completo (`Por qué`,
+  `Criterios de aceptación` con `Given/When/Then`, `Fuera de alcance`),
+  `APPROVED` en Nivel 2+, cero preguntas abiertas, `Padre:` válido sin ciclos,
+  deltas sin colisiones `ADDED`, 100 % de requisitos delta cubiertos en
+  `tasks.md` y cero hallazgos `HIGH` de calidad/secretos.
+- **Permisos declarativos de sandbox (`VER-R11`, `AGT-R04`)**: campos
+  opcionales `Red (opcional)` (`none` | `local` | `restricted`) y
+  `Comandos permitidos (opcional)` en `templates/proposal.md`, exportados
+  retrocompatiblemente bajo `"permissions"` en `rsdd change export`.
+- **Traza de ejecución en `evidence-input.v1` (`VER-R11`)**: campo opcional
+  `"execution_trace"` validado en `evidence build`, renderizado en
+  `## 9. Traza de ejecución` (sin interferir con `## 3. Puertas deterministas`)
+  y propagado a `Esquema C`, junto con el principio *computar en lugar de
+  predecir* en `docs/06-agentes.md`, `rsdd-implement` y `docs/en/`.
+- 5 nuevos tests en `test_rsdd_engine.py` y `test_rsdd_cli.py`, más
+  actualización de `contracts/change-manifest.v1.md` (`1.4.0`), skills y docs.
+
 ## [1.11.0] — 2026-12-03
 
 ### Añadido

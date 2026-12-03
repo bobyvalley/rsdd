@@ -1438,6 +1438,190 @@ class RsddEngineTests(unittest.TestCase):
             )
             self.assertTrue(ev_path.is_file())
 
+    def test_ready_check_fails_on_incomplete_proposal_uncovered_delta_or_high_lint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ch = spec_dir / "changes" / "001-auth-hardening"
+            prop = ch / "proposal.md"
+
+            # Caso 1: propuesta incompleta (DRAFT, sin Por qué / Criterios / Fuera de alcance)
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: DRAFT\n\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n"
+                "| **Total y nivel** | **5 → Nivel 2** | No |\n\n"
+                "## 7. Preguntas abiertas\n- [ ] [Q01] Pendiente\n",
+                encoding="utf-8",
+            )
+            rep_incomplete = rsdd_engine.ready_check(spec_dir, "001-auth-hardening", root=root)
+            joined_inc = "\n".join(rep_incomplete.errors)
+            self.assertIn("APPROVED", joined_inc)
+            self.assertIn("preguntas abiertas", joined_inc)
+            self.assertIn("## 1. Por qué", joined_inc)
+            self.assertIn("## 5. Criterios de aceptación", joined_inc)
+            self.assertIn("## 6. Fuera de alcance", joined_inc)
+
+            # Caso 2: propuesta completa y APPROVED, pero delta AUTH-R03 sin tarea en Cubre:
+            valid_prop = (
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 1. Por qué\nEndurecer bloqueo tras intentos fallidos.\n\n"
+                "| Eje | Puntuación | Justificación |\n|---|---|---|\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n"
+                "| **Total y nivel** | **5 → Nivel 2** | No |\n\n"
+                "## 5. Criterios de aceptación\n- [AUTH-R03] Escenario: bloqueo\n"
+                "  - Given 4 fallos previos\n  - When falla de nuevo\n  - Then bloqueado 15 minutos\n\n"
+                "## 6. Fuera de alcance\n- Cambios en OAuth.\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n"
+            )
+            prop.write_text(valid_prop, encoding="utf-8")
+            tasks = ch / "tasks.md"
+            tasks.write_text(
+                "# TASKS\n\n- [ ] T01  Ajustar login\n  Cubre: AUTH-R01\n  Verificación: unittest\n  Dependencias: Ninguna\n  Asignable a: dev\n  Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            rep_uncovered = rsdd_engine.ready_check(spec_dir, "001-auth-hardening", root=root)
+            self.assertTrue(any("AUTH-R03" in err for err in rep_uncovered.errors))
+
+            # Caso 3: delta con escenario trivial y secreto sintético
+            tasks.write_text(
+                "# TASKS\n\n- [ ] T01  Ajustar login y bloqueo\n  Cubre: AUTH-R01, AUTH-R03\n  Verificación: unittest\n  Dependencias: Ninguna\n  Asignable a: dev\n  Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            delta = ch / "specs" / "auth" / "spec.md"
+            orig_delta = delta.read_text(encoding="utf-8")
+            fake_secret = "sk-" + "a" * 24
+            delta.write_text(
+                orig_delta + f"\n- Escenario: malo\n  - Given contexto válido\n  - When ejecuta acción\n  - Then todo\n# {fake_secret}\n",
+                encoding="utf-8",
+            )
+            rep_lint = rsdd_engine.ready_check(spec_dir, "001-auth-hardening", root=root)
+            joined_lint = "\n".join(rep_lint.errors)
+            self.assertIn("SPEC-TRIVIAL-SCENARIO", joined_lint)
+            self.assertIn("SPEC-SECRET-LEAK", joined_lint)
+
+            # Caso 4: cambio completo y limpio pasa con 0 errores
+            delta.write_text(
+                orig_delta.replace("- Then entra", "- Then entra al sistema correctamente"),
+                encoding="utf-8",
+            )
+            rep_ok = rsdd_engine.ready_check(spec_dir, "001-auth-hardening", root=root)
+            self.assertEqual(rep_ok.errors, [])
+
+    def test_ready_check_detects_added_collision_and_invalid_parent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ch1 = spec_dir / "changes" / "001-auth-hardening"
+            (ch1 / "proposal.md").write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 1. Por qué\nEndurecer autenticación.\n\n"
+                "| Eje | Puntuación | Justificación |\n|---|---|---|\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n"
+                "| **Total y nivel** | **5 → Nivel 2** | No |\n\n"
+                "## 4. Impacto y riesgo\n- Padre (opcional): 999-inexistente\n\n"
+                "## 5. Criterios de aceptación\n- Given 4 fallos\n- When falla otra vez\n- Then bloqueado\n\n"
+                "## 6. Fuera de alcance\n- SAML.\n\n## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            ch2 = spec_dir / "changes" / "002-otro"
+            (ch2 / "specs" / "auth").mkdir(parents=True)
+            (ch2 / "proposal.md").write_text("# PROPOSAL — 002-otro\nEstado: DRAFT\n", encoding="utf-8")
+            (ch2 / "specs" / "auth" / "spec.md").write_text(
+                "# DELTA\n\n## ADDED\n\n### [AUTH-R03] Colisión\n- Escenario: ok\n  - Given x válido\n  - When y ocurre\n  - Then z responde HTTP 429\n",
+                encoding="utf-8",
+            )
+            rep = rsdd_engine.ready_check(spec_dir, "001-auth-hardening", root=root)
+            joined = "\n".join(rep.errors)
+            self.assertIn("999-inexistente", joined)
+            self.assertIn("colisión ADDED 'AUTH-R03'", joined)
+
+    def test_export_permissions_defaults_valid_and_invalid_network(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+
+            # Sin campos de permisos -> defaults retrocompatibles
+            manifest_default = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest_default["permissions"], {"network": None, "allowed_commands": []})
+
+            # Con Red y Comandos permitidos multilínea
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 1. Por qué\nEndurecer MFA.\n\n"
+                "| A. Alcance | 1 | Dominio |\n| B. Reversibilidad | 1 | Esfuerzo |\n"
+                "| C. Incertidumbre | 0 | Claro |\n| D. Personas | 1 | Equipo |\n| E. Exposición | 2 | Seguridad |\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Red (opcional): local.\n"
+                "- Comandos permitidos (opcional):\n"
+                "  - `python`\n"
+                "  - `git status`\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n",
+                encoding="utf-8",
+            )
+            manifest_perms = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(
+                manifest_perms["permissions"],
+                {"network": "local", "allowed_commands": ["python", "git status"]},
+            )
+            self.assertEqual(manifest_perms["scope"], {"allowed_paths": [], "read_only_contracts": []})
+
+            # Política de red inválida -> ValueError
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nEstado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n- Red (opcional): internet.\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Política de red inválida"):
+                rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+
+    def test_evidence_build_execution_trace_valid_invalid_and_conformance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+
+            with self.assertRaisesRegex(ValueError, "exit_code"):
+                rsdd_engine.validate_evidence_input(
+                    {"execution_trace": [{"task_id": "T01", "command": "pytest", "exit_code": True}]}
+                )
+            with self.assertRaisesRegex(ValueError, "task_id"):
+                rsdd_engine.validate_evidence_input(
+                    {"execution_trace": [{"task_id": "", "command": "pytest", "exit_code": 0}]}
+                )
+
+            ev_no_trace, _, sum_no_trace = rsdd_engine.build_evidence_with_summary(
+                spec_dir,
+                "001-auth-hardening",
+                {"gates": [{"name": "Tests", "command": "python -m unittest", "exit_code": 0}]},
+            )
+            self.assertNotIn("## 9. Traza de ejecución", ev_no_trace.read_text(encoding="utf-8"))
+            self.assertEqual(sum_no_trace["execution_trace"], [])
+
+            trace = [
+                {"task_id": "T01", "command": "python -m unittest", "exit_code": 1, "summary": "1 test failed"},
+                {"task_id": "T01", "command": "python -m unittest", "exit_code": 0, "summary": "12 tests OK"},
+            ]
+            ev_with_trace, _, sum_with_trace = rsdd_engine.build_evidence_with_summary(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "implementer": "dev-a",
+                    "gates": [{"name": "Tests", "command": "python -m unittest", "exit_code": 0}],
+                    "matrix": [{"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"}],
+                    "review": {"reviewer": "rev-b", "result": "aprobado"},
+                    "execution_trace": trace,
+                },
+            )
+            ev_text = ev_with_trace.read_text(encoding="utf-8")
+            self.assertIn("## 9. Traza de ejecución", ev_text)
+            self.assertIn("1 test failed", ev_text)
+            self.assertEqual(sum_with_trace["execution_trace"], trace)
+
+            rep = rsdd_check.Report()
+            rsdd_check.validate_evidence_file(ev_with_trace, "evidence.md", rep, check_pending=True)
+            self.assertEqual(rep.errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

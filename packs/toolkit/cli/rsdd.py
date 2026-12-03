@@ -6,6 +6,7 @@ Subcomandos:
     check               Delega en scripts/rsdd_check.py
     classify            Calcula nivel de riesgo A-E y override B=2/E=2
     change new          Crea un cambio autonumerado NNN-slug
+    change ready-check  Comprueba si un cambio está listo para el Paso 7
     change close-check  Comprueba si un cambio está listo para el Paso 9
     status              Muestra un resumen rápido del estado en /spec
 """
@@ -557,6 +558,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("--d", type=int)
     p_new.add_argument("--e", type=int)
 
+    p_rc = sub_change.add_parser("ready-check", help="Verifica si un cambio está listo para Paso 7 (Implementar)")
+    p_rc.add_argument("change_id", help="ID de la carpeta en spec/changes/")
+    p_rc.add_argument("--spec-dir", default="spec")
+    p_rc.add_argument("--root", default=".")
+    p_rc.add_argument("--json", action="store_true", help="Salida en formato JSON")
+
     p_cc = sub_change.add_parser("close-check", help="Verifica si un cambio está listo para Paso 9")
     p_cc.add_argument("change_id", help="ID de la carpeta en spec/changes/")
     p_cc.add_argument("--spec-dir", default="spec")
@@ -701,6 +708,35 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(f"Cambio creado (Nivel {level}): {created}")
             return 0
+
+        if args.change_cmd == "ready-check":
+            import rsdd_engine  # noqa: E402
+
+            report = rsdd_engine.ready_check(spec_dir, args.change_id, root=Path(args.root).resolve())
+            ready = len(report.errors) == 0
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "ready": ready,
+                            "change_id": args.change_id,
+                            "errors": report.errors,
+                            "warnings": report.warnings,
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            else:
+                for msg in report.errors:
+                    print(f"  ERROR  {msg}")
+                for msg in report.warnings:
+                    print(f"  WARN   {msg}")
+                if not ready:
+                    print(f"Resultado ready-check: {len(report.errors)} error(es)")
+                else:
+                    print(f"Resultado ready-check: {args.change_id} listo para Paso 7 (Implementar).")
+            return 0 if ready else 1
 
         if args.change_cmd == "close-check":
             report = close_check(spec_dir, args.change_id)

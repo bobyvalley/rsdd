@@ -1,6 +1,6 @@
 # Contrato de Manifiesto Ejecutable (`change-manifest.v1`)
 
-Versión: `1.3.0` | Compatible con: `R-SDD Core >= 0.5.0` (estable para `R-SDD 1.0.0`)
+Versión: `1.4.0` | Compatible con: `R-SDD Core >= 0.5.0` (estable para `R-SDD 1.0.0`)
 
 Este contrato define los dos esquemas JSON deterministas utilizados para integrar
 un runtime externo (`Runtime-Compliant`) con `R-SDD` manteniendo Markdown puro
@@ -26,6 +26,10 @@ topológicamente por `Dependencias:`):
   "scope": {
     "allowed_paths": ["src/auth/**", "tests/auth/**"],
     "read_only_contracts": ["contracts/account-lockout.v1.md"]
+  },
+  "permissions": {
+    "network": "none",
+    "allowed_commands": ["python", "git"]
   },
   "acceptance_criteria": [
     "[AUTH-R04] Escenario: bloqueo\n- Given 4 intentos fallidos\n- When falla el 5º intento\n- Then cuenta bloqueada 15 minutos",
@@ -75,7 +79,9 @@ topológicamente por `Dependencias:`):
 > `## 5. Criterios de aceptación` o `## 6. Fuera de alcance`, los campos
 > correspondientes (`allowed_paths`, `read_only_contracts`, `acceptance_criteria`,
 > `out_of_scope`) se exportan como `[]`. `constitution_gates` filtra además
-> placeholders de plantilla (`[...]`, `<...>`).
+> placeholders de plantilla (`[...]`, `<...>`). Si se omiten `Red (opcional)` o
+> `Comandos permitidos (opcional)`, `"permissions"` se exporta como
+> `{"network": null, "allowed_commands": []}` sin alterar `scope`.
 
 ---
 
@@ -121,6 +127,9 @@ obligatorio (`"schema_version"` es opcional por retrocompatibilidad y asume
   },
   "tasks": [
     { "id": "T01", "status": "DONE" }
+  ],
+  "execution_trace": [
+    { "task_id": "T01", "command": "python -m unittest", "exit_code": 0, "summary": "12 tests OK" }
   ]
 }
 ```
@@ -133,7 +142,11 @@ son también opcionales: si `"implementer"` coincide con `review.reviewer`
 (`INV-05`) o una puerta carece de comando ejecutable, `evidence build` falla
 con código `1`. Si `observed_risk` produce un nivel mayor que el declarado en
 `proposal.md`, `evidence build` genera `evidence.md` marcando reescalado
-obligatorio y devuelve código de salida `2`.
+obligatorio y devuelve código de salida `2`. El campo `"execution_trace"` es
+igualmente opcional: cada elemento debe incluir `task_id` y `command` (texto no
+vacío), `exit_code` (entero, no booleano) y opcionalmente `summary`; cuando tiene
+elementos, genera la sección `## 9. Traza de ejecución` al final de
+`evidence.md` sin interferir con `## 3. Puertas deterministas`.
 
 ---
 
@@ -161,6 +174,7 @@ Compilación JSON de solo lectura opcional para runtimes externos y CI
   "gates": [],
   "matrix": [],
   "review": {},
-  "tasks_updated": ["T01"]
+  "tasks_updated": ["T01"],
+  "execution_trace": []
 }
 ```

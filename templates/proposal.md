@@ -34,6 +34,8 @@ APPROVED]
 - Reversibilidad: [Total | Parcial | Irreversible].
 - Rutas permitidas (opcional): [Ninguna restricción | Lista de rutas/globs de escritura].
 - Contratos de solo lectura (opcional): [Ninguno | Lista de rutas de solo lectura].
+- Red (opcional): [Sin restricción | none | local | restricted].
+- Comandos permitidos (opcional): [Sin restricción | Lista de comandos permitidos en sandbox].
 
 ## 5. Criterios de aceptación (Given/When/Then) y RNF
 

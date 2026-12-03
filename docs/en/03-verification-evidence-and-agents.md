@@ -43,11 +43,13 @@ sections:
 - **Role separation**: in multi-agent setups, the implementer never edits specs
   or acceptance tests, and the reviewer operates in a clean read-only context.
 
-### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`–`v1.10.0`)
+### Deterministic Quality Lint & Clean-Context Review Pack (`v1.4.0`–`v1.12.0`)
 
 `Toolkit` adds read-only helpers to raise the deterministic floor without
 replacing Layer 3 human/independent review (`VER-R12`, `VER-R11`):
 
+- `rsdd change ready-check <id>`: pre-implementation completeness gate verifying `APPROVED` status (Level 2+), zero open questions, concrete `Por qué` / `Given/When/Then` / `Fuera de alcance`, 100% delta coverage in `tasks.md`, and zero `HIGH` lint/secret findings before Step 7.
+- Declarative sandbox `permissions` (`network`, `allowed_commands` in `proposal.md` and `change export`), optional per-task `execution_trace` in `evidence-input.v1`, and the **compute over predict** principle (invoke deterministic tools/scripts and inspect real `stdout`/`stderr` rather than token-predicting mechanical outputs).
 - `rsdd detect`: read-only stack/linter/CI discovery proposing Layer 1 gates for
   `spec/CONSTITUTION.md`.
 - `rsdd lint`: flags trivial/ambiguous scenarios, fake-green tests (tautologies

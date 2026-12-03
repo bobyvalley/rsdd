@@ -23,7 +23,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/) y un **ejemplo ejecutable con código y tests reales** en [`/examples/todo-api`](examples/todo-api/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.11.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+Estado: `v1.12.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
 determinista, concurrencia, métricas, adaptadores IDE, `rsdd lint`/`review`,
 ejemplo ejecutable `examples/todo-api/` y empaquetado PyPI). La metodología
 evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como cambios
@@ -312,6 +312,10 @@ Plantillas, documentación en inglés y packs opcionales:
 - `v1.11.0` — Encadenamiento jerárquico `Padre:`/`parent:` validado en
   `rsdd_check.py`, `close-check`, `state sync` y `change export`, lint de
   granularidad en `rsdd lint` y contrato versionado `evidence-input.v1`.
+- `v1.12.0` — Puerta pre-implementación `rsdd change ready-check`, permisos
+  declarativos de sandbox (`permissions` en `proposal.md` y `change export`),
+  `execution_trace` opcional en `evidence-input.v1` y principio *computar en
+  lugar de predecir*.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 
