@@ -10,8 +10,11 @@
 In teams opening parallel PRs, editing `spec/STATE.md` manually causes constant
 merge conflicts:
 
-- **Zero-conflict PR workflow**: each PR works strictly inside `spec/changes/<id>/`
-  without touching `spec/STATE.md`.
+- **Zero-conflict PR workflow & `parent:` hierarchy**: each PR works strictly
+  inside `spec/changes/<id>/` without touching `spec/STATE.md` and may declare
+  `Padre: <parent>` (`rsdd change new --parent`) to link mini-changes to an
+  active parent or epic (`rsdd state sync` groups children under their parent
+  and `close-check` blocks closing a parent with active children).
 - **Cross-PR delta collision detection**: `scripts/rsdd_check.py` reports
   `ERROR` if two active changes declare `ADDED` for the same `DOM-RXX`, and
   `WARN` if both declare `MODIFIED` or `REMOVED` on the same requirement.

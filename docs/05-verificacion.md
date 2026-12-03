@@ -198,10 +198,11 @@ python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
   puertas de Capa 1 para `spec/CONSTITUTION.md`.
 - `rsdd lint` detecta escenarios vacíos/triviales, términos ambiguos sin umbral
   numérico, posibles secretos/credenciales (`SPEC-SECRET-LEAK`/`TEST-SECRET-LEAK`,
-  sin imprimir el valor en logs según `INV-04`) y tests con verde falso
-  (tautologías o funciones Python sin aserciones vía `ast`); en proyectos
-  *brownfield* soporta `--baseline` y `--update-baseline` como trinquete
-  estricto.
+  sin imprimir el valor en logs según `INV-04`), avisos de granularidad en
+  cambios activos (`CHANGE-TOO-MANY-TASKS` `>15` tareas y `CHANGE-OVERSIZED-DELTA`)
+  y tests con verde falso (tautologías o funciones Python sin aserciones vía
+  `ast`); en proyectos *brownfield* soporta `--baseline` y `--update-baseline`
+  como trinquete estricto.
 - `rsdd conformance --verify-diff-hash` recomputa el `sha256` de
   `git diff base..head` para verificar que el candidato congelado en
   `evidence.md` sigue intacto.

@@ -162,6 +162,17 @@
 - Cambios incluidos:
   - [x] `020-secretos-lint-y-alerta-wip` (Nivel 2)
 
+## Fase 16: `v1.11.0` — Encadenamiento `parent:`, lint de granularidad y contrato `evidence-input.v1`
+
+- Objetivo verificable: campo opcional `Padre:`/`parent:` validado sin ciclos
+  ni padres archivados (`rsdd_check.py`, `close-check`, `state sync`,
+  `change export`), avisos de granularidad en `rsdd lint` y contrato versionado
+  `evidence-input.v1` en `evidence build` (`ART-R05`, `VER-R11`, `VER-R12`).
+- Estado: DONE
+- Dependencias: Fase 15 completada.
+- Cambios incluidos:
+  - [x] `021-parent-granularidad-y-evidence-input` (Nivel 2)
+
 ## Reglas
 
 - Cada fase tiene un objetivo verificable, no una lista de deseos.

@@ -1,7 +1,7 @@
 # SPEC VIVA — Dominio: Verificación
 
 Owner del dominio: Roberto Lavalle
-Última sincronización: 2026-12-02 (cambio 020-secretos-lint-y-alerta-wip)
+Última sincronización: 2026-12-03 (cambio 021-parent-granularidad-y-evidence-input)
 
 ## 1. Propósito y fronteras
 
@@ -246,16 +246,20 @@ código y tests reales, y su ejecución en CI.
 Descripción: el validador comprueba que los deltas activos (`ADDED`,
 `MODIFIED`, `REMOVED`) son coherentes con las specs vivas y entre cambios activos
 concurrentes (`ERROR` en colisión `ADDED`, `WARN` en solapamiento
-`MODIFIED`/`REMOVED`), que las dependencias de `tasks.md` forman un grafo
-acíclico con IDs válidos y emite aviso si `log.md` conserva placeholders de
-plantilla. El Toolkit provee compilación determinista Markdown → JSON
-(`change export`, filtrando placeholders), sincronización determinista de
+`MODIFIED`/`REMOVED`), que la jerarquía opcional `Padre:`/`parent:` apunta a
+un cambio activo o épica existente sin ciclos ni referencias a `spec/archive/`
+(bloqueando `close-check` si un padre tiene hijos activos), que las
+dependencias de `tasks.md` forman un grafo acíclico con IDs válidos y emite
+aviso si `log.md` conserva placeholders de plantilla. El Toolkit provee
+compilación determinista Markdown → JSON (`change export`, filtrando
+placeholders y exportando `"parent"`), sincronización determinista de
 `STATE.md` (`state sync [--check]`), fusión/archivo atómico de Paso 9
 (`change archive`, creando specs vivas nuevas desde plantilla si no existen,
 sellando `log.md`, `evidence.md`, checklist de `tasks.md`, limpiando `STATE.md`
 y registrando el evento en `## 2. Última acción relevante`), generación de
-`evidence.md` desde resultados reales (`evidence build`, con `sha256` del diff
-cuando hay repo Git, actualización opcional de `tasks.md` y salida JSON
+`evidence.md` desde resultados reales validados contra el contrato versionado
+`evidence-input.v1` (`evidence build`, `schema_version: "1.0"`, con `sha256`
+del diff cuando hay repo Git, actualización opcional de `tasks.md` y salida JSON
 `Esquema C`), verificación criptográfica opcional de la huella `sha256` del
 candidato congelado (`rsdd conformance --verify-diff-hash`), CLI empaquetable
 sin dependencias con `--version` y suite ejecutable de conformidad en
@@ -270,6 +274,11 @@ sin dependencias con `--version` y suite ejecutable de conformidad en
   - Given dos cambios activos simultáneos en `spec/changes/` que añaden (`ADDED`) o modifican/eliminan el mismo `DOM-RXX`
   - When se ejecuta `rsdd_check.py`
   - Then reporta `ERROR` en colisión `ADDED` y `WARN` en solapamiento `MODIFIED`/`REMOVED`
+
+- Escenario: validación de parent en cambios activos
+  - Given un cambio activo con `Padre:` inexistente, ya archivado en `spec/archive/`, auto-referenciado o con ciclo, o un padre con hijos activos en `close-check`
+  - When se ejecuta `rsdd_check.py` o `close-check`
+  - Then reporta error bloqueante
 
 - Escenario: ciclo en dependencias de tareas
   - Given `tasks.md` donde `T01` depende de `T02` y `T02` depende de `T01`
@@ -296,6 +305,11 @@ sin dependencias con `--version` y suite ejecutable de conformidad en
   - When se ejecuta `evidence build`
   - Then actualiza los estados de `tasks.md`, calcula `sha256` del diff en `evidence.md` y `diff_hash`, y emite el `Esquema C` (`1.3`)
 
+- Escenario: validación de contrato evidence-input.v1 en evidence build
+  - Given un JSON de entrada para `evidence build` con `schema_version` no soportada o tipos inválidos en `gates`, `matrix`, `review` o `tasks`
+  - When se ejecuta `evidence build`
+  - Then rechaza la entrada con `ValueError` y código de salida `1`
+
 - Escenario: certificación de conformidad `Runtime-Compliant`, `state sync` y `--version`
   - Given la suite `contracts/conformance/`, `STATE.md` y la CLI empaquetable sin dependencias
   - When se ejecutan en CI o local
@@ -310,17 +324,18 @@ sin dependencias con `--version` y suite ejecutable de conformidad en
 
 Descripción: el Toolkit provee auditoría estática determinista sobre specs y
 tests (`rsdd lint`, con soporte de trinquete *ratchet* mediante `--baseline` y
-`--update-baseline` para adopción gradual en *brownfield*, y escaneo ligero de
+`--update-baseline` para adopción gradual en *brownfield*, escaneo ligero de
 secretos `SPEC-SECRET-LEAK` / `TEST-SECRET-LEAK` sin exponer el valor según
-`INV-04`), detección automática de stack y puertas de Capa 1 en solo lectura
-(`rsdd detect`), verificación de alcance y deriva de spec sobre el diff
-(`rsdd review check-scope`, con `--allow-spec-drift` explícito para cierre) y
-compilación de un paquete adversarial de contexto limpio para Capa 3
-(`rsdd review pack` con 6 preguntas adversariales incluyendo falsabilidad,
-checklist de seguridad acotada al diff cuando `E >= 1` y plantilla estructurada
-de *Implementation Repair Brief* para veredictos `revise` o `block`), elevando
-el suelo determinista sin sustituir la revisión independiente humana o de agente
-limpio.
+`INV-04`, y avisos de granularidad `CHANGE-TOO-MANY-TASKS` /
+`CHANGE-OVERSIZED-DELTA` en cambios activos), detección automática de stack y
+puertas de Capa 1 en solo lectura (`rsdd detect`), verificación de alcance y
+deriva de spec sobre el diff (`rsdd review check-scope`, con
+`--allow-spec-drift` explícito para cierre) y compilación de un paquete
+adversarial de contexto limpio para Capa 3 (`rsdd review pack` con 6 preguntas
+adversariales incluyendo falsabilidad, checklist de seguridad acotada al diff
+cuando `E >= 1` y plantilla estructurada de *Implementation Repair Brief* para
+veredictos `revise` o `block`), elevando el suelo determinista sin sustituir la
+revisión independiente humana o de agente limpio.
 
 - Escenario: escenario trivial o ambiguo en spec
   - Given una spec con un `Then` vacío/trivial o un término ambiguo sin métrica numérica
@@ -336,6 +351,11 @@ limpio.
   - Given un archivo `.md` en `/spec` activo o un archivo de test con una clave o credencial (`sk-...`, `ghp_...`, `AKIA...`, `PRIVATE KEY`)
   - When se ejecuta `rsdd lint`
   - Then reporta hallazgo `SPEC-SECRET-LEAK` o `TEST-SECRET-LEAK` (`HIGH`) sin imprimir el valor del secreto en la salida
+
+- Escenario: aviso de granularidad en cambios activos
+  - Given un cambio activo en `spec/changes/` con más de 15 tareas en `tasks.md` o un delta con más de 8 requisitos / más de 3 dominios
+  - When se ejecuta `rsdd lint`
+  - Then reporta aviso `CHANGE-TOO-MANY-TASKS` (`MEDIUM`) o `CHANGE-OVERSIZED-DELTA` (`LOW`) sin afectar a `spec/archive/`
 
 - Escenario: trinquete de lint en brownfield (--baseline y --update-baseline)
   - Given un proyecto con deuda heredada capturada en un archivo baseline JSON
@@ -422,3 +442,4 @@ limpio.
 | 017-agent-skills-y-repair-brief | 2026-11-30 | Fusión automática de deltas |
 | 018-ratchet-detect-y-diff-hash | 2026-11-30 | Fusión automática de deltas |
 | 020-secretos-lint-y-alerta-wip | 2026-12-02 | Fusión automática de deltas |
+| 021-parent-granularidad-y-evidence-input | 2026-12-03 | Fusión automática de deltas |

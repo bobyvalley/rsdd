@@ -293,6 +293,8 @@ def create_change(
     slug: str,
     level: int = 2,
     domains: list[str] | None = None,
+    *,
+    parent: str | None = None,
 ) -> Path:
     """Crea una carpeta spec/changes/NNN-slug con las plantillas del nivel."""
     if not SLUG_PATTERN.match(slug):
@@ -317,6 +319,17 @@ def create_change(
 
     for name in ("proposal.md", "tasks.md", "log.md"):
         rendered = _render_template(TEMPLATES_DIR / name, replacements)
+        if name == "proposal.md" and parent and parent.strip():
+            clean_parent = parent.strip()
+            if "Padre (opcional):" in rendered:
+                rendered = re.sub(
+                    r"Padre \(opcional\):\s*[^\n]+",
+                    f"Padre: {clean_parent}.",
+                    rendered,
+                    count=1,
+                )
+            else:
+                rendered = rendered.replace("## 1. Por qué", f"Padre: {clean_parent}\n\n## 1. Por qué", 1)
         (change_dir / name).write_text(rendered, encoding="utf-8")
 
     if level >= 2:
@@ -399,6 +412,20 @@ def close_check(spec_dir: Path, change_id: str) -> rsdd_check.Report:
             ev_text = rsdd_check.read(evidence)
             if "Pendiente de " in ev_text or "[resultado o referencia]" in ev_text:
                 report.error(f"{change_id}/evidence.md: contiene marcadores pendientes")
+
+    changes_dir = spec_dir / "changes"
+    if changes_dir.is_dir():
+        active_children: list[str] = []
+        for other in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
+            if other.name == change_id or other.name.startswith((".", "_")):
+                continue
+            other_prop = other / "proposal.md"
+            if other_prop.is_file() and rsdd_check.parse_proposal_parent(rsdd_check.read(other_prop)) == change_id:
+                active_children.append(other.name)
+        if active_children:
+            report.error(
+                f"{change_id}: no se puede cerrar mientras existan cambios hijos activos ({', '.join(active_children)})"
+            )
 
     return report
 
@@ -522,6 +549,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("slug", help="Nombre corto en kebab-case")
     p_new.add_argument("--level", type=int, choices=[1, 2, 3], default=2)
     p_new.add_argument("--domains", default="", help="Dominios separados por coma")
+    p_new.add_argument("--parent", default="", help="ID opcional de cambio padre o épica (ej. 024-epic o EP-01)")
     p_new.add_argument("--spec-dir", default="spec")
     p_new.add_argument("--a", type=int)
     p_new.add_argument("--b", type=int)
@@ -661,7 +689,13 @@ def main(argv: list[str] | None = None) -> int:
                     return 0
             domains = [d for d in args.domains.split(",") if d.strip()] if args.domains else None
             try:
-                created = create_change(spec_dir, args.slug, level=level, domains=domains)
+                created = create_change(
+                    spec_dir,
+                    args.slug,
+                    level=level,
+                    domains=domains,
+                    parent=args.parent or None,
+                )
             except (ValueError, FileExistsError) as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)
                 return 1

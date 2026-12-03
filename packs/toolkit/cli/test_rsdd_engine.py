@@ -1351,6 +1351,93 @@ class RsddEngineTests(unittest.TestCase):
                 m_ok["alerts"],
             )
 
+    def test_parent_export_state_sync_grouping_and_close_check_blocks_parent_with_active_child(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "implementer": "dev-a",
+                    "gates": [{"name": "Tests", "command": "python -m unittest", "result": "OK", "exit_code": 0}],
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "review": {"reviewer": "rev-b", "result": "aprobado"},
+                    "tasks": [{"id": "T01", "status": "DONE"}, {"id": "T02", "status": "DONE"}],
+                },
+            )
+            child = spec_dir / "changes" / "002-auth-subtask"
+            child.mkdir(parents=True)
+            (child / "proposal.md").write_text(
+                "# PROPOSAL — 002-auth-subtask\nAutor: Dev | Estado: DRAFT\nPadre: 001-auth-hardening\n\n"
+                "## 3. Clasificación\n| **Total y nivel** | **3 → Nivel 1** | Override: No |\n",
+                encoding="utf-8",
+            )
+            (child / "tasks.md").write_text("- [ ] T01 Sub\n      Cubre: [AUTH-R01]\n      Verificación: test\n", encoding="utf-8")
+            (child / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+
+            manifest_child = rsdd_engine.export_change_manifest(spec_dir, "002-auth-subtask")
+            self.assertEqual(manifest_child["parent"], "001-auth-hardening")
+
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\n\nÚltima actualización: 2026-11-27\nÚltima sincronización de specs: 2026-11-27\n\n"
+                "## 1. Cambios activos\n\n## 2. Última acción relevante\n",
+                encoding="utf-8",
+            )
+            sync_res = rsdd_engine.sync_state(spec_dir)
+            self.assertEqual(sync_res["parents"], {"002-auth-subtask": "001-auth-hardening"})
+            state_txt = (spec_dir / "STATE.md").read_text(encoding="utf-8")
+            self.assertIn("↳ 002-auth-subtask (padre: 001-auth-hardening)", state_txt)
+
+            cc_parent = rsdd.close_check(spec_dir, "001-auth-hardening")
+            self.assertTrue(any("hijos activos" in e for e in cc_parent.errors), cc_parent.errors)
+
+    def test_lint_quality_warns_on_oversized_tasks_and_delta_granularity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            ch = spec_dir / "changes" / "001-auth-hardening"
+            many_tasks = "\n".join(
+                f"- [ ] T{i:02d} Tarea {i}\n      Cubre: [AUTH-R01]\n      Verificación: test\n"
+                for i in range(1, 17)
+            )
+            (ch / "tasks.md").write_text(f"# TASKS\n\n{many_tasks}\n", encoding="utf-8")
+            many_reqs = "\n".join(
+                f"### [AUTH-R{i:02d}] Req {i}\n- Escenario: ok\n  - Given contexto válido\n  - When ejecuta acción\n  - Then responde HTTP 200\n"
+                for i in range(10, 19)
+            )
+            (ch / "specs" / "auth" / "spec.md").write_text(f"# DELTA\n\n## ADDED\n\n{many_reqs}\n", encoding="utf-8")
+
+            res = rsdd_engine.lint_quality(spec_dir, root, check_tests=False)
+            codes = {f["code"] for f in res["spec_findings"]}  # type: ignore[index]
+            self.assertIn("CHANGE-TOO-MANY-TASKS", codes)
+            self.assertIn("CHANGE-OVERSIZED-DELTA", codes)
+
+    def test_build_evidence_validates_evidence_input_schema_version_and_types(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            with self.assertRaisesRegex(ValueError, "no soportada"):
+                rsdd_engine.build_evidence_with_summary(
+                    spec_dir, "001-auth-hardening", {"schema_version": "9.9"}
+                )
+            with self.assertRaisesRegex(ValueError, "'gates'"):
+                rsdd_engine.build_evidence_with_summary(
+                    spec_dir, "001-auth-hardening", {"schema_version": "1.0", "gates": "invalid"}
+                )
+            ev_path, _, _ = rsdd_engine.build_evidence_with_summary(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "schema_version": "1.0",
+                    "implementer": "dev-a",
+                    "gates": [{"name": "Tests", "command": "python -m unittest", "exit_code": 0}],
+                    "review": {"reviewer": "rev-b", "result": "aprobado"},
+                },
+            )
+            self.assertTrue(ev_path.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

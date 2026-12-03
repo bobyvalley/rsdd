@@ -342,6 +342,7 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
     return {
         "schema_version": "1.2",
         "change_id": change_id,
+        "parent": rsdd_check.parse_proposal_parent(prop_text),
         "status": status,
         "level": risk["level"],
         "override": risk["override"],
@@ -518,6 +519,7 @@ def _append_archive_event_to_state(state_text: str, change_id: str, today: str) 
 def _collect_active_change_row(change_dir: Path) -> str:
     prop_file = change_dir / "proposal.md"
     prop_text = rsdd_check.read(prop_file) if prop_file.is_file() else ""
+    parent_id = rsdd_check.parse_proposal_parent(prop_text)
     level_m = rsdd_check.LEVEL_ROW.search(prop_text)
     nivel = f"N{level_m.group(1)}" if level_m else "N?"
     status_m = rsdd_check.STATUS.search(prop_text)
@@ -539,7 +541,8 @@ def _collect_active_change_row(change_dir: Path) -> str:
         elif re.search(r"^\s*-\s*\[[xX]\]\s+T\d+\b", t_text, re.MULTILINE):
             proxima = "Cerrar y archivar"
 
-    return f"| {change_dir.name} | {nivel} | {dominios} | {autor} | {estado} | {proxima} |"
+    id_label = f"↳ {change_dir.name} (padre: {parent_id})" if parent_id else change_dir.name
+    return f"| {id_label} | {nivel} | {dominios} | {autor} | {estado} | {proxima} |"
 
 
 def sync_state(spec_dir: Path, *, check_only: bool = False) -> dict[str, object]:
@@ -568,12 +571,23 @@ def sync_state(spec_dir: Path, *, check_only: bool = False) -> dict[str, object]
         else []
     )
 
+    parents_map: dict[str, str] = {}
+    for d in active_dirs:
+        p_id = rsdd_check.parse_proposal_parent(rsdd_check.read(d / "proposal.md"))
+        if p_id:
+            parents_map[d.name] = p_id
+
+    ordered_active = sorted(
+        active_dirs,
+        key=lambda d: (parents_map.get(d.name, d.name), 1 if d.name in parents_map else 0, d.name),
+    )
+
     table_lines = [
         "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |",
         "|---|---|---|---|---|---|",
     ]
-    if active_dirs:
-        table_lines.extend(_collect_active_change_row(d) for d in active_dirs)
+    if ordered_active:
+        table_lines.extend(_collect_active_change_row(d) for d in ordered_active)
     else:
         table_lines.append("| — | — | — | — | — | Ninguno |")
 
@@ -626,8 +640,9 @@ def sync_state(spec_dir: Path, *, check_only: bool = False) -> dict[str, object]
     return {
         "in_sync": (not changed) if check_only else True,
         "changed": changed,
-        "active_changes": [d.name for d in active_dirs],
+        "active_changes": [d.name for d in ordered_active],
         "archived_changes": archived_names,
+        "parents": parents_map,
     }
 
 
@@ -839,6 +854,42 @@ def _compute_diff_hash(repo_root: Path, base: str, head: str) -> str:
     return fallback
 
 
+def validate_evidence_input(results: object) -> str:
+    """Valida el contrato versionado evidence-input.v1 (Esquema B) antes de construir evidencia."""
+    if not isinstance(results, dict):
+        raise ValueError("La entrada de evidencia debe ser un objeto JSON")
+
+    raw_ver = results.get("schema_version")
+    sv = "1.0" if raw_ver is None else str(raw_ver)
+    if sv not in ("1.0", "evidence-input.v1"):
+        raise ValueError(
+            f"Versión de contrato evidence-input no soportada: '{raw_ver}' (soportada: '1.0')"
+        )
+
+    for list_field in ("gates", "matrix", "decisions", "tasks"):
+        val = results.get(list_field)
+        if val is not None:
+            if not isinstance(val, list) or not all(isinstance(item, dict) for item in val):
+                raise ValueError(f"'{list_field}' debe ser una lista de objetos")
+            if list_field == "tasks":
+                for item in val:
+                    if not item.get("id") or not item.get("status"):
+                        raise ValueError("Cada elemento de 'tasks' debe incluir 'id' y 'status'")
+
+    for dict_field in ("review", "observed_risk"):
+        val = results.get(dict_field)
+        if val is not None and not isinstance(val, dict):
+            raise ValueError(f"'{dict_field}' debe ser un objeto")
+
+    review_val = results.get("review")
+    if isinstance(review_val, dict) and review_val.get("findings") is not None:
+        findings_val = review_val["findings"]
+        if not isinstance(findings_val, list) or not all(isinstance(item, dict) for item in findings_val):
+            raise ValueError("'review.findings' debe ser una lista de objetos")
+
+    return sv
+
+
 def build_evidence_with_summary(
     spec_dir: Path,
     change_id: str,
@@ -847,6 +898,7 @@ def build_evidence_with_summary(
     json_out: Path | None = None,
 ) -> tuple[Path, bool, dict[str, object]]:
     """Genera evidence.md + resumen estructurado (Esquema C) y actualiza tasks.md si aplica."""
+    validate_evidence_input(results)
     change_dir = spec_dir / "changes" / change_id
     if not change_dir.is_dir():
         raise FileNotFoundError(f"No existe el cambio {change_dir}")
@@ -1391,6 +1443,46 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
         for ch in sorted(p for p in changes_dir.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
             if (ch / "specs").is_dir():
                 spec_files.extend(sorted((ch / "specs").glob("*/spec.md")))
+            if not (ch / "proposal.md").is_file():
+                continue
+            tasks_file = ch / "tasks.md"
+            if tasks_file.is_file():
+                t_count = len(rsdd_check.TASK_LINE.findall(rsdd_check.read(tasks_file)))
+                if t_count > 15:
+                    try:
+                        rel_t = tasks_file.relative_to(root).as_posix()
+                    except ValueError:
+                        rel_t = str(tasks_file)
+                    spec_findings.append(
+                        {
+                            "severity": "MEDIUM",
+                            "code": "CHANGE-TOO-MANY-TASKS",
+                            "file": rel_t,
+                            "line": 1,
+                            "detail": f"{ch.name}: {t_count} tareas (>15 según ART-NF03); divide en cambios hijos con 'parent:'",
+                        }
+                    )
+            if (ch / "specs").is_dir():
+                delta_files = sorted((ch / "specs").glob("*/spec.md"))
+                total_reqs = 0
+                for df in delta_files:
+                    parsed_d = rsdd_check.parse_delta_ids(rsdd_check.read(df))
+                    total_reqs += len(parsed_d["added"]) + len(parsed_d["modified"]) + len(parsed_d["removed"])
+                if total_reqs > 8 or len(delta_files) > 3:
+                    prop_f = ch / "proposal.md"
+                    try:
+                        rel_p = prop_f.relative_to(root).as_posix()
+                    except ValueError:
+                        rel_p = str(prop_f)
+                    spec_findings.append(
+                        {
+                            "severity": "LOW",
+                            "code": "CHANGE-OVERSIZED-DELTA",
+                            "file": rel_p,
+                            "line": 1,
+                            "detail": f"{ch.name}: delta desproporcionado ({total_reqs} requisitos en {len(delta_files)} dominio(s)); considera trocear con 'parent:'",
+                        }
+                    )
 
     for sf in spec_files:
         try:

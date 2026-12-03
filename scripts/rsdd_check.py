@@ -113,6 +113,32 @@ def _extract_bullet_field(body: str | None, field_name: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+def parse_proposal_parent(text: str) -> str | None:
+    """Extrae el identificador opcional Padre/Parent/parent de proposal.md."""
+    m = re.search(r"^\s*(?:-\s*)?(?:Padre|Parent|parent)(?:\s*\(opcional\))?:\s*([^\n|]+)", text, re.MULTILINE)
+    if not m:
+        return None
+    raw = m.group(1).strip().strip("` .")
+    if not raw or raw.startswith("[") or _is_placeholder_value(raw):
+        return None
+    return raw
+
+
+def _epic_exists(spec_dir: Path, parent_id: str) -> bool:
+    epics_dir = spec_dir / "product" / "epics"
+    if not epics_dir.is_dir():
+        return False
+    if (epics_dir / parent_id).is_file() or (epics_dir / f"{parent_id}.md").is_file():
+        return True
+    if any(epics_dir.glob(f"{parent_id}-*.md")):
+        return True
+    for ep_file in epics_dir.glob("*.md"):
+        txt = read(ep_file)
+        if f"[{parent_id}:" in txt or f"[{parent_id}]" in txt or f" {parent_id}:" in txt:
+            return True
+    return False
+
+
 def check_base(spec_dir: Path, root: Path, report: Report) -> None:
     for name in REQUIRED_BASE:
         if not (spec_dir / name).is_file():
@@ -440,6 +466,7 @@ def check_changes(spec_dir: Path, report: Report) -> None:
 
     active_added: dict[tuple[str, str], list[str]] = {}
     active_touched: dict[tuple[str, str], list[str]] = {}
+    parent_map: dict[str, str] = {}
 
     for change in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
         if change.name.startswith("_") or change.name.startswith("."):
@@ -450,6 +477,22 @@ def check_changes(spec_dir: Path, report: Report) -> None:
             continue
 
         check_proposal(change, report)
+        parent_id = parse_proposal_parent(read(change / "proposal.md"))
+        if parent_id:
+            if parent_id == change.name:
+                report.error(
+                    f"{change.name}/proposal.md: parent '{parent_id}' no puede referenciarse a sí mismo"
+                )
+            elif (spec_dir / "archive" / parent_id).is_dir():
+                report.error(
+                    f"{change.name}/proposal.md: parent '{parent_id}' ya está archivado en spec/archive/"
+                )
+            elif (changes_dir / parent_id).is_dir() and (changes_dir / parent_id / "proposal.md").is_file():
+                parent_map[change.name] = parent_id
+            elif not _epic_exists(spec_dir, parent_id):
+                report.error(
+                    f"{change.name}/proposal.md: parent '{parent_id}' no existe en spec/changes/ ni en spec/product/epics/"
+                )
         if not (change / "log.md").is_file():
             report.error(f"{change.name}: falta log.md")
         delta_ids = check_deltas(spec_dir, change, report)
@@ -488,6 +531,26 @@ def check_changes(spec_dir: Path, report: Report) -> None:
             report.warn(
                 f"Solapamiento concurrente en dominio '{dom}' para '{req_id}': cambios {', '.join(changes_list)} (coordinar orden de fusión)"
             )
+
+    reported_cycles: set[tuple[str, ...]] = set()
+    for start in sorted(parent_map):
+        chain: list[str] = [start]
+        seen: set[str] = {start}
+        curr: str | None = parent_map[start]
+        while curr:
+            if curr in seen:
+                idx = chain.index(curr)
+                cycle = chain[idx:]
+                key = tuple(sorted(cycle))
+                if key not in reported_cycles:
+                    reported_cycles.add(key)
+                    report.error(
+                        f"{start}/proposal.md: ciclo detectado en jerarquía parent ({' -> '.join([*cycle, curr])})"
+                    )
+                break
+            chain.append(curr)
+            seen.add(curr)
+            curr = parent_map.get(curr)
 
 
 def check_archive(spec_dir: Path, report: Report) -> None:

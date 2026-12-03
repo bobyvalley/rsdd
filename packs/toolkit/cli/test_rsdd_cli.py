@@ -504,6 +504,32 @@ class RsddCliTests(unittest.TestCase):
         data = json.loads(out_m.getvalue())
         self.assertEqual(data["changes"]["max_wip"], 2)
 
+    def test_change_new_with_parent_option_writes_padre_field(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "spec"
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", tmp, "--profile", "standard"])
+                rc_p = rsdd.main(["change", "new", "epic-auth", "--level", "2", "--domains", "auth", "--spec-dir", str(spec_dir)])
+                rc_c = rsdd.main(
+                    [
+                        "change",
+                        "new",
+                        "login-part",
+                        "--level",
+                        "1",
+                        "--domains",
+                        "auth",
+                        "--parent",
+                        "001-epic-auth",
+                        "--spec-dir",
+                        str(spec_dir),
+                    ]
+                )
+            self.assertEqual(rc_p, 0)
+            self.assertEqual(rc_c, 0)
+            child_prop = (spec_dir / "changes" / "002-login-part" / "proposal.md").read_text(encoding="utf-8")
+            self.assertIn("Padre: 001-epic-auth", child_prop)
+
 
 if __name__ == "__main__":
     unittest.main()

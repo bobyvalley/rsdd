@@ -565,6 +565,68 @@ class RsddCheckTests(unittest.TestCase):
             rsdd_check.validate_evidence_file(ev, "001/evidence.md", report, check_pending=True)
             self.assertTrue(any("autorrevisión detectada (INV-05)" in e for e in report.errors), report.errors)
 
+    def test_parent_valid_active_change_and_epic_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            (spec_dir / "product" / "epics").mkdir(parents=True)
+            (spec_dir / "product" / "epics" / "EP-01.md").write_text("# ÉPICA — [EP-01: Auth]\n", encoding="utf-8")
+
+            p1 = spec_dir / "changes" / "001-parent"
+            p1.mkdir(parents=True)
+            (p1 / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda")
+                .replace("Estado: DRAFT", "Estado: DRAFT\nPadre: EP-01")
+                .replace("5 → Nivel 2", "3 → Nivel 1"),
+                encoding="utf-8",
+            )
+            (p1 / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (p1 / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+
+            c1 = spec_dir / "changes" / "002-child"
+            c1.mkdir(parents=True)
+            (c1 / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda")
+                .replace("Estado: DRAFT", "Estado: DRAFT\nPadre: 001-parent")
+                .replace("5 → Nivel 2", "3 → Nivel 1"),
+                encoding="utf-8",
+            )
+            (c1 / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+            (c1 / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+
+            report = run_check(spec_dir, root)
+            self.assertEqual(report.errors, [], report.errors)
+
+    def test_parent_missing_archived_self_or_cycle_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = write_minimal_repo(root)
+            (spec_dir / "archive" / "000-old").mkdir(parents=True)
+
+            cases = [
+                ("001-missing", "Padre: 999-nope", "no existe"),
+                ("002-archived", "Padre: 000-old", "ya está archivado"),
+                ("003-self", "Padre: 003-self", "referenciarse a sí mismo"),
+                ("004-cyc-a", "Padre: 005-cyc-b", "ciclo detectado"),
+                ("005-cyc-b", "Padre: 004-cyc-a", "ciclo detectado"),
+            ]
+            for cid, p_line, _ in cases:
+                ch = spec_dir / "changes" / cid
+                ch.mkdir(parents=True)
+                (ch / "proposal.md").write_text(
+                    VALID_PROPOSAL.format(status="DRAFT", questions="- [ ] [Q01] Duda")
+                    .replace("Estado: DRAFT", f"Estado: DRAFT\n{p_line}")
+                    .replace("5 → Nivel 2", "3 → Nivel 1"),
+                    encoding="utf-8",
+                )
+                (ch / "tasks.md").write_text(VALID_TASKS, encoding="utf-8")
+                (ch / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+
+            report = run_check(spec_dir, root)
+            joined = "\n".join(report.errors)
+            for _, _, expected_msg in cases:
+                self.assertIn(expected_msg, joined)
+
 
 if __name__ == "__main__":
     unittest.main()

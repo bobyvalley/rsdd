@@ -28,6 +28,7 @@ APPROVED]
 ## 4. Impacto y riesgo
 
 - Dominios afectados: [`/spec/specs/dominio-a`, `/spec/specs/dominio-b`].
+- Padre (opcional): [Ninguno | NNN-slug | EP-XX].
 - Contratos públicos afectados: [Ninguno | Lista].
 - Riesgo global: [Bajo | Medio | Alto].
 - Reversibilidad: [Total | Parcial | Irreversible].

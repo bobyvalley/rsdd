@@ -10,6 +10,27 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.11.0] — 2026-12-03
+
+### Añadido
+
+- **Encadenamiento `parent:` (`ART-R05`, `VER-R11`)**: campo opcional
+  `Padre:`/`parent:` en `templates/proposal.md` y flag `--parent` en
+  `rsdd change new`; `scripts/rsdd_check.py` valida existencia en `changes/` o
+  `product/epics/`, no archivado y ausencia de ciclos; `close-check` impide
+  cerrar padres con hijos activos; `rsdd change export` expone `"parent"` y
+  `rsdd state sync` agrupa hijos bajo su padre en `STATE.md`.
+- **Lint de granularidad (`VER-R12`)**: `rsdd lint` reporta
+  `CHANGE-TOO-MANY-TASKS` (`MEDIUM`, `>15` tareas según `ART-NF03`) y
+  `CHANGE-OVERSIZED-DELTA` (`LOW`, `>8` requisitos delta o `>3` dominios) en
+  cambios activos.
+- **Contrato versionado `evidence-input.v1` (`VER-R11`)**: `Esquema B` en
+  `contracts/change-manifest.v1.md` incorpora `"schema_version": "1.0"`
+  (opcional por retrocompatibilidad) y validación estricta de tipos mediante
+  `validate_evidence_input` en `evidence build`.
+- 6 nuevos tests en `test_rsdd_check.py`, `test_rsdd_engine.py` y
+  `test_rsdd_cli.py`, más documentación ES/EN.
+
 ## [1.10.0] — 2026-12-02
 
 ### Añadido

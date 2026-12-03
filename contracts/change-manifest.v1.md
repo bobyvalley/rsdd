@@ -18,6 +18,7 @@ topológicamente por `Dependencias:`):
 {
   "schema_version": "1.2",
   "change_id": "001-ejemplo",
+  "parent": null,
   "status": "APPROVED",
   "level": 2,
   "override": false,
@@ -78,13 +79,16 @@ topológicamente por `Dependencias:`):
 
 ---
 
-## Esquema B — Resultados de ejecución (`rsdd evidence build <id> --results <json>`)
+## Esquema B — Contrato de entrada de evidencia (`evidence-input.v1`, `rsdd evidence build <id> --results <json>`)
 
-Entrada estructurada que un runtime entrega para generar
-`spec/changes/<id>/evidence.md` y comprobar reescalado obligatorio:
+Entrada estructurada y versionada que cualquier orquestador o script externo
+entrega para generar `spec/changes/<id>/evidence.md` y comprobar reescalado
+obligatorio (`"schema_version"` es opcional por retrocompatibilidad y asume
+`"1.0"` si se omite; admite `"1.0"` o `"evidence-input.v1"`):
 
 ```json
 {
+  "schema_version": "1.0",
   "base": "e492bf5",
   "head": "abc1234",
   "implementer": "agente-implementador",

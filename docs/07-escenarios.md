@@ -121,10 +121,11 @@ Suele quedarse en Nivel 1.
   coordinar el orden de fusión en `STATE.md`.
 - **Flujo concurrente multi-PR sin conflictos en `STATE.md`**: los PRs de cada
   cambio trabajan dentro de `spec/changes/<id>/` sin editar `STATE.md`
-  manualmente. En CI, `rsdd_check.py` detecta colisiones `ADDED` y
-  solapamientos `MODIFIED`/`REMOVED` entre cambios activos simultáneos, y
-  `rsdd state sync` (o `rsdd change archive`) reconstruye automáticamente el
-  índice `## 1. Cambios activos` de `STATE.md`.
+  manualmente. En CI, `rsdd_check.py` detecta colisiones `ADDED`, solapamientos
+  `MODIFIED`/`REMOVED` y valida la jerarquía opcional `Padre:`/`parent:`
+  (sin referencias rotas, archivadas ni ciclos); `rsdd state sync` (o
+  `rsdd change archive`) reconstruye automáticamente el índice `## 1. Cambios activos`
+  de `STATE.md` agrupando hijos bajo su padre.
 - Ritual semanal breve (15 min): `STATE.md`, cambios estancados y preguntas
   abiertas.
 
