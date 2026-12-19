@@ -14,35 +14,103 @@ Subcomandos:
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
+import importlib.util
 import json
 import re
 import shutil
+import site
 import subprocess
 import sys
+import sysconfig
 from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
 
 
-def _resolve_repo_root() -> Path:
+def _candidate_data_roots() -> list[Path]:
     local_root = CLI_DIR.parents[2]
-    if (local_root / "templates").is_dir():
-        return local_root
-    shared_root = Path(sys.prefix) / "share" / "rsdd"
-    if (shared_root / "templates").is_dir():
-        return shared_root
-    return local_root
+    raw_candidates: list[Path] = [
+        local_root,
+        local_root / "rsdd" / "_data",
+        local_root / "share" / "rsdd",
+    ]
+    data_path = sysconfig.get_path("data")
+    if data_path:
+        raw_candidates.append(Path(data_path) / "share" / "rsdd")
+    raw_candidates.append(Path(sys.prefix) / "share" / "rsdd")
+    if site.USER_BASE:
+        raw_candidates.append(Path(site.USER_BASE) / "share" / "rsdd")
+    raw_candidates.append(Path(sys.base_prefix) / "share" / "rsdd")
+    seen: set[Path] = set()
+    candidates: list[Path] = []
+    for cand in raw_candidates:
+        if cand not in seen:
+            seen.add(cand)
+            candidates.append(cand)
+    return candidates
+
+
+def _resolve_repo_root() -> Path:
+    candidates = _candidate_data_roots()
+    for candidate in candidates:
+        if (candidate / "templates").is_dir():
+            return candidate
+    return candidates[0]
 
 
 def get_version() -> str:
-    for candidate in (
-        _resolve_repo_root() / "VERSION",
-        Path(sys.prefix) / "share" / "rsdd" / "VERSION",
+    for candidate in _candidate_data_roots():
+        version_file = candidate / "VERSION"
+        if version_file.is_file():
+            val = version_file.read_text(encoding="utf-8").strip()
+            if val:
+                return val
+    try:
+        return importlib.metadata.version("rsdd-cli")
+    except importlib.metadata.PackageNotFoundError:
+        return "1.0.0"
+
+
+def _import_engine():
+    try:
+        from packs.toolkit.cli import rsdd_engine  # type: ignore[import-not-found]
+
+        return rsdd_engine
+    except ImportError:
+        if str(CLI_DIR) not in sys.path:
+            sys.path.insert(0, str(CLI_DIR))
+        import rsdd_engine  # noqa: E402
+
+        return rsdd_engine
+
+
+def _import_rsdd_check():
+    cached = sys.modules.get("rsdd_check")
+    if cached is not None and hasattr(cached, "check_base"):
+        return cached
+    for script_path in (
+        CLI_DIR.parents[2] / "scripts" / "rsdd_check.py",
+        REPO_ROOT / "scripts" / "rsdd_check.py",
     ):
-        if candidate.is_file():
-            return candidate.read_text(encoding="utf-8").strip() or "1.0.0"
-    return "1.0.0"
+        if script_path.is_file():
+            spec = importlib.util.spec_from_file_location("rsdd_check", script_path)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules["rsdd_check"] = mod
+                spec.loader.exec_module(mod)
+                return mod
+    try:
+        from scripts import rsdd_check as pkg_check  # type: ignore[import-not-found]
+
+        return pkg_check
+    except ImportError:
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        import rsdd_check as fallback_check  # noqa: E402
+
+        return fallback_check
 
 
 REPO_ROOT = _resolve_repo_root()
@@ -66,10 +134,7 @@ SKILL_ADAPTER_TARGETS: dict[str, str] = {
     "claude-skills": ".claude/skills",
 }
 
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import rsdd_check  # noqa: E402
+rsdd_check = _import_rsdd_check()
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CHANGE_NUM_PATTERN = re.compile(r"^(\d{3})-")
@@ -710,7 +775,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.change_cmd == "ready-check":
-            import rsdd_engine  # noqa: E402
+            rsdd_engine = _import_engine()
 
             report = rsdd_engine.ready_check(spec_dir, args.change_id, root=Path(args.root).resolve())
             ready = len(report.errors) == 0
@@ -751,7 +816,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.change_cmd in ("export", "archive"):
-            import rsdd_engine  # noqa: E402
+            rsdd_engine = _import_engine()
 
             if args.change_cmd == "export":
                 try:
@@ -781,7 +846,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
     if args.command == "evidence":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         spec_dir = Path(args.spec_dir).resolve()
         if args.evidence_cmd == "build":
@@ -804,7 +869,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
     if args.command == "conformance":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         spec_dir = Path(args.spec_dir).resolve()
         root = Path(args.root).resolve()
@@ -841,7 +906,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "state":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         spec_dir = Path(args.spec_dir).resolve()
         if args.state_cmd == "sync":
@@ -864,7 +929,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if (not args.check or res["in_sync"]) else 1
 
     if args.command == "metrics":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         spec_dir = Path(args.spec_dir).resolve()
         if not spec_dir.is_dir():
@@ -886,7 +951,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "lint":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         res = rsdd_engine.lint_quality(
             Path(args.spec_dir).resolve(),
@@ -924,7 +989,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if has_err else 0
 
     if args.command == "detect":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         info = rsdd_engine.detect_stack(Path(args.root).resolve())
         if args.json:
@@ -934,7 +999,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "review":
-        import rsdd_engine  # noqa: E402
+        rsdd_engine = _import_engine()
 
         spec_dir = Path(args.spec_dir).resolve()
         if args.review_cmd == "check-scope":

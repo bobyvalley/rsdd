@@ -993,6 +993,84 @@ class RsddEngineTests(unittest.TestCase):
             self.assertGreaterEqual(res["summary"]["high"], 3)  # type: ignore[index]
             self.assertEqual(res["summary"]["medium"], 1)  # type: ignore[index]
 
+    def test_lint_quality_scans_java_it_tests_and_empty_at_test_methods(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = root / "spec"
+            (spec_dir / "specs" / "core").mkdir(parents=True)
+            (spec_dir / "specs" / "core" / "spec.md").write_text(
+                "# SPEC VIVA\n\n### [CORE-R01] Regla\n\n- Escenario: ok\n  - Given entrada\n  - When procesa\n  - Then responde 200\n",
+                encoding="utf-8",
+            )
+            tests_dir = root / "src" / "test" / "java"
+            tests_dir.mkdir(parents=True)
+            (tests_dir / "OrderIT.java").write_text(
+                "class OrderIT {\n"
+                "    @Test\n"
+                "    void tautology() {\n"
+                "        assertTrue(true);\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (tests_dir / "EmptyTests.java").write_text(
+                "class EmptyTests {\n"
+                "    @Test\n"
+                "    void noAssertions() {\n"
+                "        // solo un comentario con assert mencionado\n"
+                "        int x = 1 + 1;\n"
+                "    }\n"
+                "\n"
+                "    @Test\n"
+                "    void withAssertThat() {\n"
+                "        assertThat(2).isEqualTo(2);\n"
+                "    }\n"
+                "\n"
+                "    @Test\n"
+                "    void withVerify() {\n"
+                "        verify(service).save();\n"
+                "    }\n"
+                "\n"
+                "    @Test(expected = IllegalArgumentException.class)\n"
+                "    void expectedException() {\n"
+                "        service.parse(null);\n"
+                "    }\n"
+                "\n"
+                "    @Test\n"
+                "    @DisplayName(\"creates order without assertions\")\n"
+                "    void annotatedEmptyMethod() {\n"
+                "        int y = 2;\n"
+                "    }\n"
+                "\n"
+                "    @Test\n"
+                "    void withCharQuoteAndTextBlock() {\n"
+                "        char q = '\"';\n"
+                "        char b = '{';\n"
+                "        String json = \"\"\"\n"
+                "            {\"k\": \"v\"}\n"
+                "            \"\"\";\n"
+                "        assertEquals('\"', q);\n"
+                "    }\n"
+                "\n"
+                "    @Test\n"
+                "    void withVerifyNoInteractions() {\n"
+                "        verifyNoInteractions(repo);\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            res = rsdd_engine.lint_quality(spec_dir, root)
+            findings = res["test_findings"]  # type: ignore[assignment]
+            taut = [f for f in findings if f["code"] == "TEST-TAUTOLOGY"]
+            no_assert = [f for f in findings if f["code"] == "TEST-NO-ASSERTION"]
+            self.assertEqual(len(taut), 1, findings)
+            self.assertTrue(taut[0]["file"].endswith("OrderIT.java"), taut)
+            self.assertEqual(len(no_assert), 2, findings)
+            details = [str(f["detail"]) for f in no_assert]
+            self.assertTrue(any("noAssertions" in d for d in details), details)
+            self.assertTrue(any("annotatedEmptyMethod" in d for d in details), details)
+            self.assertFalse(any("DisplayName" in d for d in details), details)
+
     def test_lint_quality_clean_on_rsdd_repo(self) -> None:
         res = rsdd_engine.lint_quality(REPO_ROOT / "spec", REPO_ROOT)
         self.assertEqual(res["summary"]["high"], 0, res)  # type: ignore[index]
@@ -1240,6 +1318,57 @@ class RsddEngineTests(unittest.TestCase):
             self.assertIn("pytest", cmds)
             self.assertIn("npx tsc --noEmit", cmds)
             self.assertIn("npm test", cmds)
+
+    def test_detect_stack_maven_plugins_and_wrapper_preference(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root_min = Path(tmp) / "min"
+            root_min.mkdir()
+            (root_min / "pom.xml").write_text("<project></project>", encoding="utf-8")
+            info_min = rsdd_engine.detect_stack(root_min)
+            self.assertIn("java-maven", info_min["stacks"])  # type: ignore[operator]
+            self.assertIn("maven", info_min["package_managers"])  # type: ignore[operator]
+            gates_min = info_min["suggested_gates"]  # type: ignore[assignment]
+            self.assertIn({"gate": "Tests", "command": "mvn test"}, gates_min)
+            self.assertFalse(any(g["command"].startswith("./mvnw") for g in gates_min))
+
+            root_full = Path(tmp) / "full"
+            root_full.mkdir()
+            (root_full / "pom.xml").write_text(
+                "<project><dependencies>"
+                "<dependency><artifactId>testcontainers-postgresql</artifactId></dependency>"
+                "<dependency><artifactId>archunit-junit5</artifactId></dependency>"
+                "</dependencies><build><plugins>"
+                "<plugin><artifactId>maven-failsafe-plugin</artifactId></plugin>"
+                "<plugin><artifactId>maven-checkstyle-plugin</artifactId></plugin>"
+                "<plugin><artifactId>spotbugs-maven-plugin</artifactId></plugin>"
+                "<plugin><artifactId>spotless-maven-plugin</artifactId></plugin>"
+                "</plugins></build></project>",
+                encoding="utf-8",
+            )
+            info_full = rsdd_engine.detect_stack(root_full)
+            gates_full = info_full["suggested_gates"]  # type: ignore[assignment]
+            self.assertIn({"gate": "Tests", "command": "mvn test"}, gates_full)
+            self.assertIn({"gate": "Integración", "command": "mvn verify"}, gates_full)
+            self.assertIn({"gate": "Arquitectura", "command": "mvn test"}, gates_full)
+            self.assertIn({"gate": "Lint", "command": "mvn checkstyle:check"}, gates_full)
+            self.assertIn({"gate": "Lint", "command": "mvn spotbugs:check"}, gates_full)
+            self.assertIn({"gate": "Lint", "command": "mvn spotless:check"}, gates_full)
+            self.assertIn("checkstyle", info_full["linters"])  # type: ignore[operator]
+            self.assertIn("spotbugs", info_full["linters"])  # type: ignore[operator]
+            self.assertIn("spotless", info_full["linters"])  # type: ignore[operator]
+            self.assertFalse(any("./mvnw" in g["command"] for g in gates_full))
+
+            root_wrap = Path(tmp) / "wrap"
+            root_wrap.mkdir()
+            (root_wrap / "pom.xml").write_text(
+                "<project><artifactId>maven-failsafe-plugin</artifactId></project>",
+                encoding="utf-8",
+            )
+            (root_wrap / "mvnw").write_text("#!/bin/sh\n", encoding="utf-8")
+            info_wrap = rsdd_engine.detect_stack(root_wrap)
+            gates_wrap = info_wrap["suggested_gates"]  # type: ignore[assignment]
+            self.assertIn({"gate": "Tests", "command": "./mvnw test"}, gates_wrap)
+            self.assertIn({"gate": "Integración", "command": "./mvnw verify"}, gates_wrap)
 
     def test_conformance_verify_diff_hash_passes_on_matching_commit_and_fails_on_tampered_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

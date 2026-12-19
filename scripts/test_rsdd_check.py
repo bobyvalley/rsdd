@@ -627,6 +627,66 @@ class RsddCheckTests(unittest.TestCase):
             for _, _, expected_msg in cases:
                 self.assertIn(expected_msg, joined)
 
+    def test_greenfield_with_active_added_delta_has_no_missing_living_spec_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = root / "spec"
+            (spec_dir / "specs").mkdir(parents=True)
+            (spec_dir / "changes").mkdir(parents=True)
+            (spec_dir / "archive").mkdir(parents=True)
+            (spec_dir / "CONSTITUTION.md").write_text("# CONSTITUTION\n", encoding="utf-8")
+            (spec_dir / "PROJECT.md").write_text("# PROJECT\n", encoding="utf-8")
+            (spec_dir / "GLOSSARY.md").write_text("# GLOSSARY\n", encoding="utf-8")
+            (spec_dir / "STATE.md").write_text(
+                "# STATE\nÚltima actualización: 2026-12-19\nÚltima sincronización de specs: 2026-12-19\n",
+                encoding="utf-8",
+            )
+            (root / "AGENTS.md").write_text("# AGENTS\n", encoding="utf-8")
+
+            # Sin cambios activos, debe emitir el WARN original
+            report_empty = run_check(spec_dir, root)
+            self.assertEqual(report_empty.errors, [])
+            self.assertTrue(
+                any("No hay specs vivas" in w for w in report_empty.warnings),
+                report_empty.warnings,
+            )
+
+            # Con un cambio Nivel 2 activo y delta ADDED, no emite WARN
+            ch = spec_dir / "changes" / "001-init"
+            (ch / "specs" / "platform").mkdir(parents=True)
+            (ch / "proposal.md").write_text(
+                VALID_PROPOSAL.format(status="APPROVED", questions="Ninguna."),
+                encoding="utf-8",
+            )
+            (ch / "design.md").write_text("# DESIGN\n", encoding="utf-8")
+            (ch / "specs" / "platform" / "spec.md").write_text(
+                "# DELTA\n\n## ADDED\n### [PLT-R01] Base\n- Escenario: ok\n  - Given a\n  - When b\n  - Then c\n",
+                encoding="utf-8",
+            )
+            (ch / "tasks.md").write_text(
+                "- [ ] T01 Base\n      Cubre: [PLT-R01]\n      Verificación: `unittest`\n      Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            (ch / "log.md").write_text("# LOG\nEstado final del cambio: IN_PROGRESS\n", encoding="utf-8")
+            (ch / "evidence.md").write_text(
+                VALID_EVIDENCE.format(
+                    matrix="| Criterio | Verificación | Evidencia |\n|---|---|---|\n| PLT-R01 | `unittest` | OK |"
+                ),
+                encoding="utf-8",
+            )
+
+            report_gf = run_check(spec_dir, root)
+            self.assertEqual(report_gf.errors, [], report_gf.errors)
+            self.assertEqual(report_gf.warnings, [], report_gf.warnings)
+
+            # Si ya existe un cambio archivado, NO es greenfield y vuelve a emitir WARN
+            (spec_dir / "archive" / "000-prev").mkdir(parents=True)
+            report_non_gf = run_check(spec_dir, root)
+            self.assertTrue(
+                any("No hay specs vivas" in w for w in report_non_gf.warnings),
+                report_non_gf.warnings,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

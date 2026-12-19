@@ -10,6 +10,39 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.13.0] — 2026-12-19
+
+### Corregido
+
+- **Imports portables en el paquete instalado (`VER-R13`)**: `packs/toolkit/cli/rsdd.py`
+  (`_import_engine()`) y `packs/toolkit/cli/rsdd_engine.py` ahora resuelven
+  `packs.toolkit.cli.*` y `scripts.rsdd_check` tanto en ejecución desde el repo
+  como instalados vía wheel en `venv`, `--user` o `pipx`, eliminando
+  `ModuleNotFoundError: No module named 'rsdd_engine'`.
+- **Resolución multi-entorno de `templates/` y `VERSION` (`VER-R13`)**:
+  `_resolve_repo_root()` y `get_version()` ahora comprueban
+  `rsdd/_data`, `sys.prefix/share/rsdd`, `site.USER_BASE/share/rsdd`,
+  `sys.base_prefix/share/rsdd` y `importlib.metadata.version("rsdd-cli")` antes
+  del fallback.
+
+### Añadido
+
+- **Módulo raíz `python -m rsdd` (`VER-R13`)**: paquete `rsdd/` (`__init__.py` y
+  `__main__.py`) para ejecutar R-SDD en cualquier entorno Python sin depender
+  de `Scripts/` en el `PATH`.
+- **Auditoría Java/JUnit 5 en `rsdd lint` (`VER-R13`)**: escaneo de `*IT.java`
+  y `*Tests.java` (Maven Failsafe) y detección ligera de métodos `@Test` Java
+  vacíos o sin aserciones (`TEST-NO-ASSERTION`).
+- **Detección enriquecida de Maven en `rsdd detect` (`VER-R13`)**: inspección de
+  `pom.xml` para `maven-failsafe-plugin`/Testcontainers (`mvn verify`), ArchUnit
+  (puerta `Arquitectura`), Checkstyle/SpotBugs/Spotless y preferencia `mvn` vs
+  `./mvnw`.
+- **Validación *greenfield* en `rsdd_check.py --strict` (`VER-R13`)**: omite
+  el aviso `No hay specs vivas` cuando `spec/archive/` está vacío y existe al
+  menos un cambio activo con deltas `ADDED`.
+- **Smoke test de wheel en entorno aislado**: test automatizado en
+  `test_rsdd_cli.py` y step equivalente en `.github/workflows/rsdd.yml`.
+
 ## [1.12.0] — 2026-12-04
 
 ### Añadido

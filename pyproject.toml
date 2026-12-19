@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rsdd-cli"
-version = "1.12.0"
+version = "1.13.0"
 description = "Risk-Scaled Spec-Driven Development (R-SDD) — CLI ligera y motor determinista sin dependencias externas"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -34,7 +34,7 @@ Changelog = "https://github.com/bobyvalley/rsdd/blob/main/CHANGELOG.md"
 rsdd = "packs.toolkit.cli.rsdd:main"
 
 [tool.setuptools.packages.find]
-include = ["scripts", "packs", "packs.toolkit", "packs.toolkit.cli", "packs.studio"]
+include = ["rsdd", "scripts", "packs", "packs.toolkit", "packs.toolkit.cli", "packs.studio"]
 
 [tool.setuptools.data-files]
 "share/rsdd" = ["VERSION"]

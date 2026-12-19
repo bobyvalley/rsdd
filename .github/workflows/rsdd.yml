@@ -15,6 +15,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install build backend (setuptools)
+        run: python -m pip install --upgrade setuptools
+
       - name: Run validator unit tests
         run: python -m unittest discover -s scripts -p "test_*.py" -v
 
@@ -26,6 +29,22 @@ jobs:
 
       - name: Check CLI version
         run: python packs/toolkit/cli/rsdd.py --version
+
+      - name: Test wheel installation in clean venv
+        run: |
+          python -m venv /tmp/rsdd-wheel-venv
+          mkdir -p /tmp/rsdd-wheel-smoke
+          python -m pip wheel --no-build-isolation --no-deps --wheel-dir /tmp/rsdd-wheel-dist .
+          /tmp/rsdd-wheel-venv/bin/python -m pip install --no-deps /tmp/rsdd-wheel-dist/*.whl
+          EXPECTED="$(tr -d '[:space:]' < VERSION)"
+          cd /tmp/rsdd-wheel-smoke
+          ACTUAL="$(/tmp/rsdd-wheel-venv/bin/python -m rsdd --version)"
+          echo "Installed version: $ACTUAL (expected: rsdd $EXPECTED)"
+          test "$ACTUAL" = "rsdd $EXPECTED"
+          /tmp/rsdd-wheel-venv/bin/rsdd init --target /tmp/rsdd-wheel-smoke --profile standard
+          /tmp/rsdd-wheel-venv/bin/python -m rsdd check --spec-dir spec --root .
+          /tmp/rsdd-wheel-venv/bin/python -m rsdd lint --spec-dir spec --root .
+          /tmp/rsdd-wheel-venv/bin/python -m rsdd detect --root .
 
       - name: Validate methodology spec (via Toolkit Action)
         uses: ./packs/toolkit/action

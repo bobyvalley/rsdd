@@ -159,6 +159,34 @@ def check_base(spec_dir: Path, root: Path, report: Report) -> None:
         report.warn("No existe GLOSSARY.md (recomendado en Nivel 1+)")
 
 
+def _is_greenfield_with_active_deltas(spec_dir: Path) -> bool:
+    archive_dir = spec_dir / "archive"
+    if archive_dir.is_dir():
+        has_archived = any(
+            p.is_dir() and not p.name.startswith(("_", ".")) for p in archive_dir.iterdir()
+        )
+        if has_archived:
+            return False
+
+    changes_dir = spec_dir / "changes"
+    if not changes_dir.is_dir():
+        return False
+
+    for change in sorted(p for p in changes_dir.iterdir() if p.is_dir()):
+        if change.name.startswith(("_", ".")):
+            continue
+        if not (change / "proposal.md").is_file():
+            continue
+        deltas_dir = change / "specs"
+        if not deltas_dir.is_dir():
+            continue
+        for delta_file in sorted(deltas_dir.glob("*/spec.md")):
+            parsed = parse_delta_ids(read(delta_file))
+            if parsed["added"]:
+                return True
+    return False
+
+
 def check_living_specs(spec_dir: Path, report: Report) -> None:
     specs_dir = spec_dir / "specs"
     if not specs_dir.is_dir():
@@ -169,7 +197,8 @@ def check_living_specs(spec_dir: Path, report: Report) -> None:
         p for p in specs_dir.glob("*/spec.md") if p.parent.name != "_template"
     )
     if not domain_specs:
-        report.warn("No hay specs vivas en spec/specs/*/spec.md")
+        if not _is_greenfield_with_active_deltas(spec_dir):
+            report.warn("No hay specs vivas en spec/specs/*/spec.md")
         return
 
     for path in domain_specs:

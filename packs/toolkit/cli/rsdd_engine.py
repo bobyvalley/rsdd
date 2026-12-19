@@ -23,19 +23,18 @@ from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-if str(CLI_DIR) not in sys.path:
-    sys.path.insert(0, str(CLI_DIR))
-
-import rsdd  # noqa: E402
+try:
+    from packs.toolkit.cli import rsdd  # type: ignore[import-not-found]  # noqa: E402
+except ImportError:
+    if str(CLI_DIR) not in sys.path:
+        sys.path.insert(0, str(CLI_DIR))
+    import rsdd  # noqa: E402
 
 REPO_ROOT = rsdd._resolve_repo_root()
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 TEMPLATES_DIR = REPO_ROOT / "templates"
 
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import rsdd_check  # noqa: E402
+rsdd_check = rsdd._import_rsdd_check()
 
 TASK_BLOCK_RE = re.compile(
     r"^\s*-\s*\[([ xX])\]\s+(T\d+)\s+(.+?)(?=\n\s*-\s*\[[ xX]\]\s+T\d+\b|\n##\s|\Z)",
@@ -1501,6 +1500,125 @@ def _ast_call_name(node: ast.AST) -> str:
     return ""
 
 
+_JAVA_ASSERT_RE = re.compile(
+    r"(?:\bassert\w*\s*\(|\bassert\s+|\bverify\w*\s*\(|\bexpect\s*\(|\bfail\s*\(|\bshould\w*|\bcheck\w*\s*\(|\bandExpect\s*\(|\bexpectStatus\s*\(|\bexpectBody\s*\(|\bthen\s*\()",
+    re.IGNORECASE,
+)
+_JAVA_AT_TEST_RE = re.compile(r"(?m)^\s*@Test\b(?:\s*\(([^)]*)\))?")
+_JAVA_ANNOTATION_RE = re.compile(r"^\s*@[A-Za-z_][A-Za-z0-9_.]*(?:\s*\([^)]*\))?\s*")
+_JAVA_METHOD_NAME_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}()]*\)\s*(?:throws\s+[^{]+)?\{")
+
+
+def _strip_java_comments_and_strings(code: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(code)
+    while i < n:
+        ch = code[i]
+        nxt = code[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            i += 2
+            while i < n and code[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and nxt == "*":
+            i += 2
+            while i + 1 < n and not (code[i] == "*" and code[i + 1] == "/"):
+                if code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+            continue
+        if code[i : i + 3] == '"""':
+            i += 3
+            out.append('""')
+            while i < n and code[i : i + 3] != '"""':
+                if code[i] == "\\" and i + 1 < n:
+                    if code[i + 1] == "\n":
+                        out.append("\n")
+                    i += 2
+                    continue
+                if code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 3
+            continue
+        if ch == '"':
+            i += 1
+            out.append('""')
+            while i < n and code[i] != '"':
+                if code[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 1
+            continue
+        if ch == "'":
+            i += 1
+            out.append("''")
+            while i < n and code[i] != "'":
+                if code[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _lint_java_empty_tests(tf_text: str, rel_tf: str) -> list[dict[str, object]]:
+    findings: list[dict[str, object]] = []
+    cleaned = _strip_java_comments_and_strings(tf_text)
+    for match in _JAVA_AT_TEST_RE.finditer(cleaned):
+        ann_args = match.group(1) or ""
+        if re.search(r"\bexpected\s*=", ann_args):
+            continue
+        offset = match.end()
+        while True:
+            ann_m = _JAVA_ANNOTATION_RE.match(cleaned[offset:])
+            if not ann_m:
+                break
+            offset += ann_m.end()
+        tail = cleaned[offset:]
+        m_sig = _JAVA_METHOD_NAME_RE.search(tail)
+        if not m_sig:
+            continue
+        method_name = m_sig.group(1)
+        brace_start = offset + m_sig.end() - 1
+        depth = 0
+        brace_end = -1
+        for pos in range(brace_start, len(cleaned)):
+            c = cleaned[pos]
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    brace_end = pos
+                    break
+        if brace_end == -1:
+            continue
+        body = cleaned[brace_start + 1 : brace_end]
+        if not _JAVA_ASSERT_RE.search(body):
+            sig_line = cleaned[: offset + m_sig.start()].count("\n") + 1
+            findings.append(
+                {
+                    "severity": "MEDIUM",
+                    "code": "TEST-NO-ASSERTION",
+                    "file": rel_tf,
+                    "line": sig_line,
+                    "detail": f"Test Java '{method_name}' sin aserciones detectables",
+                }
+            )
+    return findings
+
+
 def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dict[str, object]:
     """Auditoría estática determinista de ambigüedad en specs y verde falso en tests."""
     spec_findings: list[dict[str, object]] = []
@@ -1629,8 +1747,9 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                 continue
             name = tf.name
             is_py_test = name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
-            is_other_test = name.endswith(("Test.java", ".test.ts", ".test.js", ".spec.ts"))
-            if not (is_py_test or is_other_test):
+            is_java_test = name.endswith(("Test.java", "Tests.java", "IT.java"))
+            is_js_ts_test = name.endswith((".test.ts", ".test.js", ".spec.ts", ".spec.js"))
+            if not (is_py_test or is_java_test or is_js_ts_test):
                 continue
             try:
                 rel_tf = tf.relative_to(root).as_posix()
@@ -1740,7 +1859,7 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                                     }
                                 )
             else:
-                for lineno, line in enumerate(tf.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+                for lineno, line in enumerate(tf_text.splitlines(), start=1):
                     if re.search(
                         r"\bassertTrue\s*\(\s*true\s*\)|\bassertFalse\s*\(\s*false\s*\)|expect\s*\(\s*true\s*\)\.toBe\s*\(\s*true\s*\)",
                         line,
@@ -1764,6 +1883,8 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                                 "detail": "Test deshabilitado (@Disabled) sin motivo",
                             }
                         )
+                if is_java_test:
+                    test_findings.extend(_lint_java_empty_tests(tf_text, rel_tf))
 
     all_findings = [*spec_findings, *test_findings]
     summary = {
@@ -1969,10 +2090,27 @@ def detect_stack(root: Path) -> dict[str, object]:
             except (OSError, json.JSONDecodeError):
                 pass
 
-    if (root / "pom.xml").is_file():
+    pom_xml = root / "pom.xml"
+    if pom_xml.is_file():
         _add_unique(stacks, "java-maven")
         _add_unique(package_managers, "maven")
-        _add_gate("Tests", "mvn test")
+        has_wrapper = (root / "mvnw").is_file() or (root / "mvnw.cmd").is_file()
+        mvn_cmd = "./mvnw" if has_wrapper else "mvn"
+        pom_txt = pom_xml.read_text(encoding="utf-8", errors="replace").lower()
+        _add_gate("Tests", f"{mvn_cmd} test")
+        if "maven-failsafe-plugin" in pom_txt or "testcontainers" in pom_txt:
+            _add_gate("Integración", f"{mvn_cmd} verify")
+        if "archunit" in pom_txt:
+            _add_gate("Arquitectura", f"{mvn_cmd} test")
+        if "maven-checkstyle-plugin" in pom_txt:
+            _add_unique(linters, "checkstyle")
+            _add_gate("Lint", f"{mvn_cmd} checkstyle:check")
+        if "spotbugs-maven-plugin" in pom_txt:
+            _add_unique(linters, "spotbugs")
+            _add_gate("Lint", f"{mvn_cmd} spotbugs:check")
+        if "spotless-maven-plugin" in pom_txt:
+            _add_unique(linters, "spotless")
+            _add_gate("Lint", f"{mvn_cmd} spotless:check")
 
     if (root / "build.gradle").is_file() or (root / "build.gradle.kts").is_file():
         _add_unique(stacks, "java-gradle")

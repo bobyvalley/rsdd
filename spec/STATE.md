@@ -1,7 +1,7 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-12-04 por rsdd state sync
-Última sincronización de specs: 2026-12-04 (022-ready-check-permisos-y-traza)
+Última actualización: 2026-12-19 por rsdd state sync
+Última sincronización de specs: 2026-12-19 (023-packaging-windows-y-java-maven)
 Modo de trabajo: Secuencial
 Fase actual (ROADMAP): v1.12.0 — Fases 1 a 17 DONE
 
@@ -11,10 +11,11 @@ Fase actual (ROADMAP): v1.12.0 — Fases 1 a 17 DONE
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi`, `016-checks-antipatrones-y-falsabilidad`, `017-agent-skills-y-repair-brief`, `018-ratchet-detect-y-diff-hash`, `019-skill-implement-y-flujo-sin-codigo`, `020-secretos-lint-y-alerta-wip`, `021-parent-granularidad-y-evidence-input`, `022-ready-check-permisos-y-traza` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi`, `016-checks-antipatrones-y-falsabilidad`, `017-agent-skills-y-repair-brief`, `018-ratchet-detect-y-diff-hash`, `019-skill-implement-y-flujo-sin-codigo`, `020-secretos-lint-y-alerta-wip`, `021-parent-granularidad-y-evidence-input`, `022-ready-check-permisos-y-traza`, `023-packaging-windows-y-java-maven` están archivados.
 
 ## 2. Última acción relevante
 
+- 2026-12-19: archivado cambio `023-packaging-windows-y-java-maven` vía `rsdd change archive`.
 - 2026-12-04: archivado cambio `022-ready-check-permisos-y-traza` vía `rsdd change archive`.
 - 2026-12-03: archivado cambio `021-parent-granularidad-y-evidence-input` vía `rsdd change archive`.
 - 2026-12-02: archivado cambio `020-secretos-lint-y-alerta-wip` vía `rsdd change archive`.

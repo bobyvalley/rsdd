@@ -594,6 +594,153 @@ class RsddCliTests(unittest.TestCase):
             self.assertTrue(payload_ok["ready"])
             self.assertEqual(payload_ok["errors"], [])
 
+    def test_resolve_repo_root_and_version_user_base_fallback(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_user_base = Path(tmp) / "userbase"
+            fake_share = fake_user_base / "share" / "rsdd"
+            (fake_share / "templates").mkdir(parents=True)
+            (fake_share / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+
+            fake_cli_dir = Path(tmp) / "site-packages" / "packs" / "toolkit" / "cli"
+            fake_cli_dir.mkdir(parents=True)
+            fake_prefix = Path(tmp) / "empty-prefix"
+
+            with (
+                mock.patch.object(rsdd, "CLI_DIR", fake_cli_dir),
+                mock.patch.object(sys, "prefix", str(fake_prefix)),
+                mock.patch.object(sys, "base_prefix", str(fake_prefix)),
+                mock.patch("site.USER_BASE", str(fake_user_base)),
+            ):
+                self.assertEqual(rsdd._resolve_repo_root(), fake_share)
+                self.assertEqual(rsdd.get_version(), "9.9.9")
+
+    def test_get_version_falls_back_to_importlib_metadata(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_cli_dir = Path(tmp) / "site-packages" / "packs" / "toolkit" / "cli"
+            fake_cli_dir.mkdir(parents=True)
+            fake_prefix = Path(tmp) / "empty-prefix"
+
+            with (
+                mock.patch.object(rsdd, "CLI_DIR", fake_cli_dir),
+                mock.patch.object(sys, "prefix", str(fake_prefix)),
+                mock.patch.object(sys, "base_prefix", str(fake_prefix)),
+                mock.patch("site.USER_BASE", str(fake_prefix)),
+                mock.patch("importlib.metadata.version", return_value="2.3.4"),
+            ):
+                self.assertEqual(rsdd.get_version(), "2.3.4")
+
+    def test_import_engine_portable(self) -> None:
+        engine = rsdd._import_engine()
+        self.assertTrue(hasattr(engine, "lint_quality"))
+        self.assertTrue(hasattr(engine, "detect_stack"))
+
+    def test_resolve_repo_root_sysconfig_and_target_layout(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_data = Path(tmp) / "usr-local"
+            fake_share = fake_data / "share" / "rsdd"
+            (fake_share / "templates").mkdir(parents=True)
+            (fake_share / "VERSION").write_text("8.8.8\n", encoding="utf-8")
+
+            fake_cli_dir = Path(tmp) / "dist-packages" / "packs" / "toolkit" / "cli"
+            fake_cli_dir.mkdir(parents=True)
+            fake_prefix = Path(tmp) / "empty-prefix"
+
+            with (
+                mock.patch.object(rsdd, "CLI_DIR", fake_cli_dir),
+                mock.patch.object(sys, "prefix", str(fake_prefix)),
+                mock.patch.object(sys, "base_prefix", str(fake_prefix)),
+                mock.patch("site.USER_BASE", str(fake_prefix)),
+                mock.patch("sysconfig.get_path", return_value=str(fake_data)),
+            ):
+                self.assertEqual(rsdd._resolve_repo_root(), fake_share)
+                self.assertEqual(rsdd.get_version(), "8.8.8")
+
+            target_share = Path(tmp) / "dist-packages" / "share" / "rsdd"
+            (target_share / "templates").mkdir(parents=True)
+            with (
+                mock.patch.object(rsdd, "CLI_DIR", fake_cli_dir),
+                mock.patch.object(sys, "prefix", str(fake_prefix)),
+                mock.patch.object(sys, "base_prefix", str(fake_prefix)),
+                mock.patch("site.USER_BASE", str(fake_prefix)),
+                mock.patch("sysconfig.get_path", return_value=str(fake_prefix)),
+            ):
+                self.assertEqual(rsdd._resolve_repo_root(), target_share)
+
+    def test_wheel_install_smoke_in_isolated_venv(self) -> None:
+        import importlib.util
+        import os
+        import subprocess
+
+        expected_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            venv_dir = base / "venv"
+            wheel_dir = base / "wheel"
+            smoke_dir = base / "smoke"
+            wheel_dir.mkdir()
+            smoke_dir.mkdir()
+            # Simula proyecto destino con paquete local `scripts/` (anti-sombreo H02)
+            (smoke_dir / "scripts").mkdir()
+            (smoke_dir / "scripts" / "__init__.py").write_text("# local scripts pkg\n", encoding="utf-8")
+
+            wheel_cmd = [sys.executable, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", str(wheel_dir)]
+            if importlib.util.find_spec("setuptools") is not None:
+                wheel_cmd.append("--no-build-isolation")
+            wheel_cmd.append(str(REPO_ROOT))
+            subprocess.run(
+                wheel_cmd,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            wheels = list(wheel_dir.glob("*.whl"))
+            self.assertEqual(len(wheels), 1, f"Se esperaba 1 wheel, encontrados: {wheels}")
+
+            subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True)
+            bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
+            venv_py = bin_dir / ("python.exe" if os.name == "nt" else "python")
+            venv_rsdd = bin_dir / ("rsdd.exe" if os.name == "nt" else "rsdd")
+
+            subprocess.run(
+                [str(venv_py), "-m", "pip", "install", "--no-deps", str(wheels[0])],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            ver_mod = subprocess.run(
+                [str(venv_py), "-m", "rsdd", "--version"],
+                cwd=smoke_dir,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn(f"rsdd {expected_version}", ver_mod.stdout)
+
+            ver_bin = subprocess.run(
+                [str(venv_rsdd), "--version"],
+                cwd=smoke_dir,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn(f"rsdd {expected_version}", ver_bin.stdout)
+
+            for cmd in (
+                [str(venv_py), "-m", "rsdd", "init", "--target", str(smoke_dir), "--profile", "standard"],
+                [str(venv_py), "-m", "rsdd", "check", "--spec-dir", "spec", "--root", "."],
+                [str(venv_py), "-m", "rsdd", "lint", "--spec-dir", "spec", "--root", "."],
+                [str(venv_py), "-m", "rsdd", "detect", "--root", "."],
+            ):
+                res = subprocess.run(cmd, cwd=smoke_dir, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"Fallo en {cmd}: stdout={res.stdout}\nstderr={res.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()
