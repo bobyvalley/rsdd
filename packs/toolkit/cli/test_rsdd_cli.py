@@ -741,6 +741,38 @@ class RsddCliTests(unittest.TestCase):
                 res = subprocess.run(cmd, cwd=smoke_dir, capture_output=True, text=True)
                 self.assertEqual(res.returncode, 0, f"Fallo en {cmd}: stdout={res.stdout}\nstderr={res.stderr}")
 
+    def test_review_check_scope_cli_strict_state_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rc_init = rsdd.main(["init", "--target", str(root), "--profile", "full"])
+            self.assertEqual(rc_init, 0)
+            with redirect_stdout(io.StringIO()):
+                rc_new = rsdd.main(["change", "new", "demo-scope", "--level", "2", "--domains", "core", "--spec-dir", str(root / "spec")])
+            self.assertEqual(rc_new, 0)
+            prop = root / "spec" / "changes" / "001-demo-scope" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-demo-scope\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/**`\n",
+                encoding="utf-8",
+            )
+            with redirect_stdout(io.StringIO()):
+                rc_sync = rsdd.main(["state", "sync", "--spec-dir", str(root / "spec")])
+            self.assertEqual(rc_sync, 0)
+
+            with redirect_stdout(io.StringIO()):
+                rc_default = rsdd.main(
+                    ["review", "check-scope", "001-demo-scope", "--spec-dir", str(root / "spec"), "--files", "spec/STATE.md"]
+                )
+            self.assertEqual(rc_default, 0)
+
+            with redirect_stdout(io.StringIO()):
+                rc_strict = rsdd.main(
+                    ["review", "check-scope", "001-demo-scope", "--spec-dir", str(root / "spec"), "--files", "spec/STATE.md", "--strict-state"]
+                )
+            self.assertEqual(rc_strict, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

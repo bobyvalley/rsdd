@@ -335,6 +335,9 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
     status = status_m.group(1) if status_m else "DRAFT"
     axes = _parse_axes(prop_text)
     risk = rsdd.classify_risk(axes["a"], axes["b"], axes["c"], axes["d"], axes["e"])
+    level_m = rsdd_check.LEVEL_ROW.search(prop_text)
+    declared_level = int(level_m.group(1)) if level_m else 0
+    effective_level = max(int(risk["level"]), declared_level)
 
     q_sec = rsdd_check.section(prop_text, "Preguntas abiertas") or ""
     open_questions = [
@@ -374,7 +377,7 @@ def export_change_manifest(spec_dir: Path, change_id: str) -> dict[str, object]:
         "change_id": change_id,
         "parent": rsdd_check.parse_proposal_parent(prop_text),
         "status": status,
-        "level": risk["level"],
+        "level": effective_level,
         "override": risk["override"],
         "objective": objective,
         "scope": scope,
@@ -680,6 +683,63 @@ def sync_state(spec_dir: Path, *, check_only: bool = False) -> dict[str, object]
     }
 
 
+def _scaffold_new_living_spec(dom: str, today: str, change_id: str) -> str:
+    """Crea el esqueleto limpio de una spec viva nueva sin bloques placeholder ni fila [NNN-slug]."""
+    tpl = rsdd_check.read(TEMPLATES_DIR / "spec-viva.md")
+    # 1. Eliminar la fila placeholder | [NNN-slug] | ... | en ## 6 antes de sustituir [NNN-slug] en cabecera
+    text = re.sub(
+        r"^\|[^\n]*\[NNN-slug\][^\n]*\|\s*\n?",
+        "",
+        tpl,
+        flags=re.MULTILINE,
+    )
+    text = (
+        text.replace("[Nombre del Dominio]", dom)
+        .replace("[Persona o equipo]", "Equipo del repositorio")
+        .replace("[YYYY-MM-DD]", today)
+        .replace("[NNN-slug]", change_id)
+    )
+    # 2. Eliminar bloques placeholder [DOM-R01]/[DOM-R02] en ## 2
+    text = re.sub(
+        r"(^##\s+2\.\s+Requisitos funcionales y escenarios[^\n]*\n).*?(?=^##\s+3\.)",
+        r"\1\n",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    # 3. Sustituir placeholders de ejemplo en ## 1, ## 3, ## 4 y ## 5 por texto neutro del dominio
+    text = re.sub(
+        r"(^##\s+1\.\s+Propósito y fronteras[^\n]*\n).*?(?=^##\s+2\.)",
+        rf"\1\n- Qué resuelve este dominio: responsabilidades normativas del dominio `{dom}`.\n"
+        rf"- Qué NO pertenece a este dominio: responsabilidades externas a `{dom}`.\n\n",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    text = re.sub(
+        r"(^##\s+3\.\s+Reglas de negocio e invariantes[^\n]*\n).*?(?=^##\s+4\.)",
+        rf"\1\n- [INV-01] Todo requisito de `{dom}` mantiene coherencia con sus escenarios verificables.\n\n",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    text = re.sub(
+        r"(^##\s+4\.\s+Requisitos no funcionales[^\n]*\n).*?(?=^##\s+5\.)",
+        rf"\1\n- Verificabilidad: los escenarios de `{dom}` se validan de forma determinista.\n\n",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    text = re.sub(
+        r"(^##\s+5\.\s+Dependencias y contratos[^\n]*\n).*?(?=^##\s+6\.)",
+        rf"\1\n- Contratos y dependencias de `{dom}` documentados conforme evolucionan sus deltas.\n\n",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    return text
+
+
 def archive_change(
     spec_dir: Path,
     change_id: str,
@@ -709,8 +769,7 @@ def archive_change(
             if living_path.is_file():
                 living_text = rsdd_check.read(living_path)
             else:
-                tpl = rsdd_check.read(TEMPLATES_DIR / "spec-viva.md")
-                living_text = tpl.replace("[Nombre del Dominio]", dom).replace("[YYYY-MM-DD]", today)
+                living_text = _scaffold_new_living_spec(dom, today, change_id)
             merged_text, summary = _apply_delta_to_living_spec(
                 living_text, rsdd_check.read(delta_file), change_id, today
             )
@@ -886,6 +945,77 @@ def _compute_diff_hash(repo_root: Path, base: str, head: str) -> str:
     except (OSError, subprocess.SubprocessError):
         pass
     return fallback
+
+
+def _compute_working_tree_hash(
+    repo_root: Path,
+    base_ref: str,
+    files: list[str] | None = None,
+) -> str:
+    hasher = hashlib.sha256()
+    has_changes = False
+    norm_files: list[str] | None = (
+        [f.replace("\\", "/").strip() for f in files if f.strip()] if files is not None else None
+    )
+    if norm_files is not None and len(norm_files) == 0:
+        digest = hasher.hexdigest()
+        return f"sha256:{digest} (clean working-tree at {base_ref})"
+
+    try:
+        diff_cmd = ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "diff", "HEAD"]
+        if norm_files is not None:
+            diff_cmd.extend(["--", *norm_files])
+        res = subprocess.run(
+            diff_cmd,
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+        if res.returncode != 0:
+            fallback_cmd = ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "diff"]
+            if norm_files is not None:
+                fallback_cmd.extend(["--", *norm_files])
+            res = subprocess.run(
+                fallback_cmd,
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+        if res.returncode == 0 and res.stdout:
+            hasher.update(res.stdout)
+            has_changes = True
+
+        untracked_res = subprocess.run(
+            ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "ls-files", "-z", "--others", "--exclude-standard"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+        if untracked_res.returncode == 0:
+            untracked = sorted(
+                p.replace("\\", "/") for p in untracked_res.stdout.split("\0") if p
+            )
+            if norm_files is not None:
+                allowed_set = set(norm_files)
+                untracked = [u for u in untracked if u in allowed_set]
+            for rel in untracked:
+                fpath = repo_root / rel
+                if fpath.is_file():
+                    hasher.update(f"\n--- UNTRACKED {rel} ---\n".encode("utf-8"))
+                    with fpath.open("rb") as fh:
+                        while chunk := fh.read(65536):
+                            hasher.update(chunk)
+                    has_changes = True
+    except (OSError, subprocess.SubprocessError):
+        return f"`git diff {base_ref}..HEAD`"
+
+    digest = hasher.hexdigest()
+    if not has_changes:
+        return f"sha256:{digest} (clean working-tree at {base_ref})"
+    return f"sha256:{digest} (working-tree over {base_ref})"
 
 
 def validate_evidence_input(results: object) -> str:
@@ -2202,6 +2332,56 @@ def _is_spec_drift_path(rel_path: str, change_id: str) -> bool:
     )
 
 
+def _strip_state_sync_managed_parts(state_text: str) -> str:
+    """Normaliza las únicas regiones que `rsdd state sync` gestiona automáticamente."""
+    norm = state_text.replace("\r\n", "\n")
+    norm = re.sub(r"^Última actualización:[^\n]*$", "Última actualización: <SYNC>", norm, count=1, flags=re.MULTILINE)
+    norm = re.sub(
+        r"^Última sincronización de specs:[^\n]*$",
+        "Última sincronización de specs: <SYNC>",
+        norm,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    norm = re.sub(
+        r"(^##\s+1\.\s+Cambios activos[^\n]*\n).*?(?=^##\s|\Z)",
+        r"\1<SYNC_SEC1>\n",
+        norm,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    return norm.strip()
+
+
+def _is_state_only_sync_change(repo_root: Path, spec_dir: Path, state_rel: str) -> bool:
+    """Devuelve True solo si STATE.md está en sync y no altera secciones humanas (## 2..## 6) respecto a HEAD."""
+    state_file = spec_dir / "STATE.md"
+    if not state_file.is_file():
+        return False
+    try:
+        if not bool(sync_state(spec_dir, check_only=True).get("in_sync")):
+            return False
+    except (OSError, FileNotFoundError):
+        return False
+
+    try:
+        head_res = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"HEAD:{state_rel}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+        if head_res.returncode == 0:
+            current_text = rsdd_check.read(state_file)
+            return _strip_state_sync_managed_parts(head_res.stdout) == _strip_state_sync_managed_parts(current_text)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return True
+
+
 def check_diff_scope(
     spec_dir: Path,
     change_id: str,
@@ -2210,6 +2390,7 @@ def check_diff_scope(
     head: str = "HEAD",
     files: list[str] | None = None,
     allow_spec_drift: bool = False,
+    allow_state_sync: bool = True,
 ) -> dict[str, object]:
     """Verifica determinísticamente si los archivos tocados respetan scope y solo lectura."""
     manifest = export_change_manifest(spec_dir, change_id)
@@ -2217,33 +2398,57 @@ def check_diff_scope(
     allowed: list[str] = list(scope.get("allowed_paths", []))  # type: ignore[call-overload]
     read_only: list[str] = list(scope.get("read_only_contracts", []))  # type: ignore[call-overload]
 
+    repo_root = spec_dir.parent
     checked_files: list[str] = []
     if files is not None:
         checked_files = [f.replace("\\", "/").strip() for f in files if f.strip()]
     else:
-        repo_root = spec_dir.parent
         try:
             if base:
-                cmd = ["git", "-C", str(repo_root), "diff", "--name-only", f"{base}..{head}"]
-                out = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=5)
-                if out.returncode == 0:
-                    checked_files = [l.strip().replace("\\", "/") for l in out.stdout.splitlines() if l.strip()]
-            else:
+                cmd = ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "diff", "--name-only", "-z", f"{base}..{head}"]
                 out = subprocess.run(
-                    ["git", "-C", str(repo_root), "status", "--porcelain"],
+                    cmd,
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     check=False,
                     timeout=5,
                 )
                 if out.returncode == 0:
-                    for raw in out.stdout.splitlines():
-                        if len(raw) > 3:
-                            path_part = raw[3:].split(" -> ")[-1].strip().strip('"').replace("\\", "/")
-                            if path_part:
-                                checked_files.append(path_part)
+                    checked_files = [p.replace("\\", "/") for p in out.stdout.split("\0") if p]
+            else:
+                out = subprocess.run(
+                    ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "status", "--porcelain", "-z", "-uall"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    check=False,
+                    timeout=5,
+                )
+                if out.returncode == 0:
+                    tokens = out.stdout.split("\0")
+                    idx = 0
+                    while idx < len(tokens):
+                        raw = tokens[idx]
+                        idx += 1
+                        if len(raw) <= 3:
+                            continue
+                        status_xy = raw[:2]
+                        path_part = raw[3:].replace("\\", "/")
+                        if path_part:
+                            checked_files.append(path_part)
+                        if "R" in status_xy or "C" in status_xy:
+                            idx += 1
         except (OSError, subprocess.SubprocessError):
             checked_files = []
+
+    try:
+        state_rel = (spec_dir / "STATE.md").resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        state_rel = "spec/STATE.md"
+    state_synced_cache: bool | None = None
 
     violations: list[dict[str, str]] = []
     for fpath in checked_files:
@@ -2269,6 +2474,11 @@ def check_diff_scope(
             })
             continue
         if allowed and not any(_match_scope_pattern(fpath, pat) for pat in allowed):
+            if allow_state_sync and fpath == state_rel:
+                if state_synced_cache is None:
+                    state_synced_cache = _is_state_only_sync_change(repo_root, spec_dir, state_rel)
+                if state_synced_cache:
+                    continue
             violations.append({
                 "code": "OUT-OF-SCOPE",
                 "file": fpath,
@@ -2351,7 +2561,12 @@ def build_review_pack(
         checklist.append({"id": f"AC-{idx:02d}", "kind": "Criterio de aceptación", "detail": str(crit).splitlines()[0], "verdict": "PENDING"})
 
     eff_base = base or str(manifest.get("git_base") or "")
-    diff_hash = _compute_diff_hash(spec_dir.parent, eff_base, head) if eff_base else "N/A"
+    if base or head != "HEAD":
+        diff_hash = _compute_diff_hash(spec_dir.parent, eff_base, head) if eff_base else "N/A"
+    elif eff_base:
+        diff_hash = _compute_working_tree_hash(spec_dir.parent, eff_base, files=files)
+    else:
+        diff_hash = "N/A"
     scope_check = check_diff_scope(spec_dir, change_id, base=base, head=head, files=files)
     axes = manifest.get("axes") or {}
     exposure = int(axes.get("e", 0)) if isinstance(axes, dict) else 0

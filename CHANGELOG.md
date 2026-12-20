@@ -10,6 +10,27 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.14.0] — 2026-12-20
+
+### Corregido
+
+- **Fusión limpia de dominios nuevos en `rsdd change archive` (`VER-R14`)**: al
+  crear una spec viva nueva desde `templates/spec-viva.md`,
+  `_scaffold_new_living_spec()` elimina los bloques placeholder `[DOM-R01]` /
+  `[DOM-R02]` y la fila `[NNN-slug]` antes de aplicar los deltas `ADDED`,
+  evitando la pérdida silenciosa de requisitos con prefijo `DOM` y eliminando
+  los falsos errores `SPEC-TRIVIAL-SCENARIO` en `rsdd lint --strict`.
+- **Expansión de archivos untracked y `STATE.md` sincronizado en `rsdd review check-scope` (`VER-R14`)**:
+  usa `git status --porcelain -uall` para comprobar archivos individuales dentro
+  de directorios untracked y admite `spec/STATE.md` únicamente cuando está en
+  sincronía determinista con `rsdd state sync` (bloqueable explícitamente con
+  `--strict-state` o mediante `read_only_contracts`).
+- **Nivel escalado y huella de working tree en `change export` y `review pack` (`VER-R14`)**:
+  `export_change_manifest()` respeta el escalado deliberado declarado en
+  `proposal.md` (`max(classified, declared)`), y `build_review_pack()` calcula
+  un `sha256` real del working tree (`git diff HEAD` + archivos untracked
+  ordenados) cuando no se indica `--base`.
+
 ## [1.13.0] — 2026-12-19
 
 ### Corregido

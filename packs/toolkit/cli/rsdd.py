@@ -715,6 +715,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Permite cambios en spec/specs/ o proposal/design/deltas (solo para cierre o reescalado aprobado)",
     )
+    p_rev_scope.add_argument(
+        "--strict-state",
+        action="store_true",
+        help="Trata spec/STATE.md como OUT-OF-SCOPE si no aparece en scope.allowed_paths (incluso sincronizado)",
+    )
     p_rev_scope.add_argument("--json", action="store_true")
 
     return parser
@@ -1012,6 +1017,7 @@ def main(argv: list[str] | None = None) -> int:
                     head=args.head,
                     files=files_list,
                     allow_spec_drift=args.allow_spec_drift,
+                    allow_state_sync=not args.strict_state,
                 )
             except FileNotFoundError as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)

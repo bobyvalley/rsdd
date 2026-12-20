@@ -1751,6 +1751,230 @@ class RsddEngineTests(unittest.TestCase):
             rsdd_check.validate_evidence_file(ev_with_trace, "evidence.md", rep, check_pending=True)
             self.assertEqual(rep.errors, [])
 
+    def test_archive_change_new_domain_with_dom_r01_r02_has_no_placeholders_and_passes_lint_strict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            dom_delta = spec_dir / "changes" / "001-auth-hardening" / "specs" / "domain-core"
+            dom_delta.mkdir(parents=True)
+            (dom_delta / "spec.md").write_text(
+                "# DELTA\n\n## ADDED\n\n"
+                "### [DOM-R01] Validación fiscal oficial\n\n"
+                "Descripción: valida CIF y NIF españoles.\n\n"
+                "- Escenario: validación CIF\n"
+                "  - Given un CIF válido B12345674\n"
+                "  - When se invoca TaxIdValidator\n"
+                "  - Then devuelve ES_CIF y LEGAL_ENTITY\n\n"
+                "### [DOM-R02] Normalización de dominio raíz\n\n"
+                "Descripción: normaliza URLs a dominio raíz sin www.\n\n"
+                "- Escenario: normalización URL\n"
+                "  - Given https://WWW.Acme.ES/contacto\n"
+                "  - When se invoca DomainName.tryParse\n"
+                "  - Then devuelve acme.es\n",
+                encoding="utf-8",
+            )
+            tasks_file = spec_dir / "changes" / "001-auth-hardening" / "tasks.md"
+            tasks_file.write_text(
+                tasks_file.read_text(encoding="utf-8")
+                + "\n- [x] T03  Dominio core\n      Cubre: [DOM-R01, DOM-R02]\n      Verificación: unittest\n      Dependencias: [T02]\n      Asignable a: [backend]\n      Estado: DONE\n",
+                encoding="utf-8",
+            )
+            rsdd_engine.build_evidence(
+                spec_dir,
+                "001-auth-hardening",
+                {
+                    "base": "aaa111",
+                    "head": "bbb222",
+                    "matrix": [
+                        {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "DOM-R01", "verification": "unittest", "evidence": "OK"},
+                        {"criterion": "DOM-R02", "verification": "unittest", "evidence": "OK"},
+                    ],
+                    "observed_risk": {"a": 1, "b": 1, "c": 0, "d": 1, "e": 2},
+                },
+            )
+            res = rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+            self.assertEqual(res["domains"]["domain-core"]["added"], ["DOM-R01", "DOM-R02"])  # type: ignore[index]
+
+            living = (spec_dir / "specs" / "domain-core" / "spec.md").read_text(encoding="utf-8")
+            self.assertIn("### [DOM-R01] Validación fiscal oficial", living)
+            self.assertIn("### [DOM-R02] Normalización de dominio raíz", living)
+            self.assertNotIn("[Título corto del requisito", living)
+            self.assertNotIn("[NNN-slug]", living)
+            self.assertNotIn("Given [...]", living)
+            self.assertNotIn("[Responsabilidad única", living)
+            self.assertNotIn("[ej. p95", living)
+            self.assertIn("Equipo del repositorio", living)
+
+            lint_res = rsdd_engine.lint_quality(spec_dir, root, check_tests=False)
+            domain_findings = [
+                f for f in lint_res["spec_findings"]  # type: ignore[index]
+                if "domain-core" in str(f.get("file", ""))
+            ]
+            self.assertEqual(domain_findings, [], lint_res)
+
+    def test_check_diff_scope_expands_untracked_dirs_and_allows_synced_state(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/domain/**`\n"
+                "- Contratos de solo lectura (opcional): `contracts/auth.v1.md`\n",
+                encoding="utf-8",
+            )
+            # Dejamos STATE.md inicialmente desfasado en HEAD para que rsdd state sync lo modifique en Paso 7
+            state_file = spec_dir / "STATE.md"
+            state_file.write_text(
+                "# STATE\n\nÚltima actualización: 2026-01-01\nÚltima sincronización de specs: 2026-01-01\n\n"
+                "## 1. Cambios activos\n\n"
+                "| ID cambio | Nivel | Dominios afectados | Responsable | Estado | Próxima acción |\n"
+                "|---|---|---|---|---|---|\n"
+                "| — | — | — | — | — | Ninguno |\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(root), "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "t@e.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+
+            # Nuevo archivo dentro de un directorio completamente untracked + STATE modificado por sync_state
+            new_file = root / "src" / "domain" / "service" / "verifier.py"
+            new_file.parent.mkdir(parents=True)
+            new_file.write_text("def ok(): return True\n", encoding="utf-8")
+            sync_out = rsdd_engine.sync_state(spec_dir)
+            self.assertTrue(sync_out["changed"], sync_out)
+
+            ok = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening")
+            self.assertTrue(ok["compliant"], ok)
+            self.assertIn("src/domain/service/verifier.py", ok["checked_files"])  # type: ignore[operator]
+            self.assertIn("spec/STATE.md", ok["checked_files"])  # type: ignore[operator]
+
+            # --strict-state (allow_state_sync=False) rechaza spec/STATE.md fuera de allowed_paths
+            strict = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening", allow_state_sync=False)
+            self.assertFalse(strict["compliant"], strict)
+            self.assertTrue(any(v["file"] == "spec/STATE.md" for v in strict["violations"]))  # type: ignore[attr-defined]
+
+            # Si STATE.md se edita en ## 2 (sección humana) manteniendo ## 1 sincronizado, también debe rechazarse [H02]
+            state_file = spec_dir / "STATE.md"
+            state_with_sec2 = state_file.read_text(encoding="utf-8") + "\n## 2. Notas\n\n- Edición no autorizada\n"
+            state_file.write_text(state_with_sec2, encoding="utf-8")
+            sec2_edit = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening")
+            self.assertFalse(sec2_edit["compliant"], sec2_edit)
+            self.assertTrue(any(v["file"] == "spec/STATE.md" for v in sec2_edit["violations"]))  # type: ignore[attr-defined]
+
+            # Si STATE.md está desfasado respecto a sync_state, también debe rechazarse
+            state_file.write_text(
+                state_file.read_text(encoding="utf-8").replace("001-auth-hardening", "otro-desfasado"),
+                encoding="utf-8",
+            )
+            desynced = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening")
+            self.assertFalse(desynced["compliant"], desynced)
+            self.assertTrue(any(v["file"] == "spec/STATE.md" for v in desynced["violations"]))  # type: ignore[attr-defined]
+
+    def test_utf8_paths_prevent_readonly_bypass_and_are_hashed_in_working_tree(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `docs/**`, `src/gestión/**`\n"
+                "- Contratos de solo lectura (opcional): `docs/diseño.md`\n",
+                encoding="utf-8",
+            )
+            (root / "docs").mkdir(parents=True)
+            (root / "docs" / "diseño.md").write_text("original\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "t@e.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+
+            # Archivo untracked con acentos y espacios dentro de allowed_paths + modificación de contrato readonly con ñ
+            ok_utf8 = root / "src" / "gestión" / "mi archivo.py"
+            ok_utf8.parent.mkdir(parents=True)
+            ok_utf8.write_text("x = 1\n", encoding="utf-8")
+            (root / "docs" / "diseño.md").write_text("tampered\n", encoding="utf-8")
+
+            sc = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening")
+            self.assertFalse(sc["compliant"], sc)
+            self.assertIn("docs/diseño.md", sc["checked_files"])  # type: ignore[operator]
+            self.assertIn("src/gestión/mi archivo.py", sc["checked_files"])  # type: ignore[operator]
+            self.assertTrue(
+                any(v["code"] == "CONTRACT-READONLY" and v["file"] == "docs/diseño.md" for v in sc["violations"]),  # type: ignore[attr-defined]
+                sc,
+            )
+            self.assertFalse(
+                any(v["file"] == "src/gestión/mi archivo.py" for v in sc["violations"]),  # type: ignore[attr-defined]
+                sc,
+            )
+
+            # Verificar que editar el untracked UTF-8 con espacios cambia realmente el diff_hash y files=[] es limpio
+            p1 = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening")
+            ok_utf8.write_text("x = 99999\n", encoding="utf-8")
+            p2 = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening")
+            self.assertNotEqual(p1["diff_hash"], p2["diff_hash"])
+
+            p_empty = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening", files=[])
+            self.assertIn("clean working-tree", str(p_empty["diff_hash"]))
+
+    def test_export_and_review_pack_respect_deliberate_level_escalation_and_working_tree_hash(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 3. Clasificación de riesgo (ejes A–E)\n"
+                "| Eje | Puntuación (0/1/2) | Justificación |\n|---|---:|---|\n"
+                "| A. Alcance | 1 | Un dominio |\n"
+                "| B. Reversibilidad | 0 | Reversible |\n"
+                "| C. Incertidumbre | 0 | Cerrado |\n"
+                "| D. Personas | 1 | Equipo |\n"
+                "| E. Exposición | 1 | Guardrail interno |\n"
+                "| **Total y nivel** | **3 → Nivel 2** | Escalado deliberado a Nivel 2 |\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/**`\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(root), "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "t@e.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True, capture_output=True)
+            (root / "tracked.py").write_text("v = 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(manifest["level"], 2)
+
+            untracked = root / "src" / "new_feature.py"
+            untracked.parent.mkdir(parents=True)
+            untracked.write_text("def score(): return 42\n", encoding="utf-8")
+            (root / "tracked.py").write_text("v = 2\n", encoding="utf-8")
+
+            pack1 = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening")
+            self.assertEqual(pack1["level"], 2)
+            empty_sha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            self.assertIn("sha256:", str(pack1["diff_hash"]))
+            self.assertNotIn(empty_sha, str(pack1["diff_hash"]))
+            self.assertIn("working-tree over", str(pack1["diff_hash"]))
+
+            untracked.write_text("def score(): return 99\n", encoding="utf-8")
+            pack2 = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening")
+            self.assertNotEqual(pack1["diff_hash"], pack2["diff_hash"])
+
 
 if __name__ == "__main__":
     unittest.main()
