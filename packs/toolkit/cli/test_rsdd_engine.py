@@ -1975,6 +1975,247 @@ class RsddEngineTests(unittest.TestCase):
             pack2 = rsdd_engine.build_review_pack(spec_dir, "001-auth-hardening")
             self.assertNotEqual(pack1["diff_hash"], pack2["diff_hash"])
 
+    def test_extract_path_list_case01_multiline_comma_continuation(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "  `b/**`,\n"
+            "  `c/**`.\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**", "b/**", "c/**"],
+        )
+
+    def test_extract_path_list_case02_conjunction_continuation(self) -> None:
+        text_es = (
+            "- Rutas permitidas (opcional): `a/**`\n"
+            "  y `b/**`.\n"
+        )
+        text_en = (
+            "- Rutas permitidas (opcional): `a/**`\n"
+            "  and `b/**`.\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_es, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_en, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+
+    def test_extract_path_list_case03_empty_label_with_indented_lines(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional):\n"
+            "  `a/**`,\n"
+            "  `b/**`.\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+
+    def test_extract_path_list_case04_subbullet_with_deeper_continuation(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional):\n"
+            "  - `a/**`,\n"
+            "    `b/**`\n"
+            "  - `c/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**", "b/**", "c/**"],
+        )
+
+    def test_extract_path_list_case05_prose_with_backtick_stops_continuation(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "  usar `x.py` como referencia\n"
+            "  `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**"],
+        )
+
+    def test_extract_path_list_case06_prose_then_subbullet_resumes(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "  nota sobre esto\n"
+            "  - `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+
+    def test_extract_path_list_case07_unrestricted_ignores_continuation(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): Ninguna restricción\n"
+            "  `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            [],
+        )
+
+    def test_extract_path_list_case08_unindented_next_line_stops(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "`b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**"],
+        )
+
+    def test_extract_path_list_case09_blank_line_stops(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "\n"
+            "  `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**"],
+        )
+
+    def test_extract_path_list_case10_same_indent_as_subbullet_stops_continuation(self) -> None:
+        text = (
+            "- Rutas permitidas (opcional):\n"
+            "  - `a/**`\n"
+            "  `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Rutas permitidas"),
+            ["a/**"],
+        )
+
+    def test_extract_path_list_case11_deduplicates_paths(self) -> None:
+        text_cont = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "  `a/**`, `b/**`\n"
+        )
+        text_sub = (
+            "- Rutas permitidas (opcional):\n"
+            "  - `a/**`\n"
+            "  - `a/**`\n"
+            "  - `b/**`\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_cont, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_sub, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+
+    def test_extract_path_list_case12_tab_indentation_matches_spaces(self) -> None:
+        text_tab = (
+            "- Rutas permitidas (opcional): `a/**`,\n"
+            "\t`b/**`.\n"
+        )
+        text_mixed = (
+            "- Rutas permitidas (opcional):\n"
+            "  - `a/**`,\n"
+            "\t`b/**`.\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_tab, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text_mixed, "Rutas permitidas"),
+            ["a/**", "b/**"],
+        )
+
+    def test_extract_path_list_case13_readonly_contracts_and_allowed_commands(self) -> None:
+        text = (
+            "- Contratos de solo lectura (opcional): `contracts/a.md`,\n"
+            "  `contracts/b.md`,\n"
+            "  `contracts/c.md`.\n"
+            "- Comandos permitidos (opcional): `python`,\n"
+            "  `git`,\n"
+            "  `pytest`.\n"
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Contratos de solo lectura"),
+            ["contracts/a.md", "contracts/b.md", "contracts/c.md"],
+        )
+        self.assertEqual(
+            rsdd_engine._extract_path_list(text, "Comandos permitidos"),
+            ["python", "git", "pytest"],
+        )
+
+    def test_export_change_manifest_reads_multiline_scope_and_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/a/**`,\n"
+                "  `src/b/**`,\n"
+                "  `tests/**`.\n"
+                "- Contratos de solo lectura (opcional): `contracts/a.md`,\n"
+                "  `contracts/b.md`.\n"
+                "- Comandos permitidos (opcional): `python`,\n"
+                "  `git`.\n",
+                encoding="utf-8",
+            )
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            self.assertEqual(
+                manifest["scope"],
+                {
+                    "allowed_paths": ["src/a/**", "src/b/**", "tests/**"],
+                    "read_only_contracts": ["contracts/a.md", "contracts/b.md"],
+                },
+            )
+            self.assertEqual(
+                manifest["permissions"]["allowed_commands"],  # type: ignore[index]
+                ["python", "git"],
+            )
+
+    def test_check_diff_scope_enforces_multiline_allowed_paths_and_readonly_contracts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            prop = spec_dir / "changes" / "001-auth-hardening" / "proposal.md"
+            prop.write_text(
+                "# PROPOSAL — 001-auth-hardening\nAutor: Dev | Estado: APPROVED\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/a/**`,\n"
+                "  `src/b/**`,\n"
+                "  `tests/**`.\n"
+                "- Contratos de solo lectura (opcional): `contracts/a.md`,\n"
+                "  `contracts/b.md`.\n"
+                "- Comandos permitidos (opcional): `python`,\n"
+                "  `git`.\n",
+                encoding="utf-8",
+            )
+            ok = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", files=["src/b/mod.py"]
+            )
+            self.assertTrue(ok["compliant"], ok)
+
+            out = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", files=["src/c/mod.py"]
+            )
+            self.assertFalse(out["compliant"])
+            self.assertTrue(
+                any(v["code"] == "OUT-OF-SCOPE" for v in out["violations"]),  # type: ignore[attr-defined]
+                out,
+            )
+
+            ro = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", files=["contracts/b.md"]
+            )
+            self.assertFalse(ro["compliant"])
+            self.assertTrue(
+                any(v["code"] == "CONTRACT-READONLY" for v in ro["violations"]),  # type: ignore[attr-defined]
+                ro,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

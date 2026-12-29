@@ -73,14 +73,20 @@ topológicamente por `Dependencias:`):
 }
 ```
 
-> Retrocompatibilidad: `Rutas permitidas` y `Contratos de solo lectura` admiten
-> tanto lista en una línea como sub-viñetas multilínea (`  - \`ruta\``). Si
-> `proposal.md` omite `Rutas permitidas`, `Contratos de solo lectura`,
-> `## 5. Criterios de aceptación` o `## 6. Fuera de alcance`, los campos
-> correspondientes (`allowed_paths`, `read_only_contracts`, `acceptance_criteria`,
-> `out_of_scope`) se exportan como `[]`. `constitution_gates` filtra además
-> placeholders de plantilla (`[...]`, `<...>`). Si se omiten `Red (opcional)` o
-> `Comandos permitidos (opcional)`, `"permissions"` se exporta como
+> Retrocompatibilidad: `Rutas permitidas`, `Contratos de solo lectura` y
+> `Comandos permitidos` admiten tres formatos: (1) lista en una línea,
+> (2) sub-viñetas multilínea (`  - \`ruta\``) y (3) líneas de continuación
+> sangradas (con espacios o tabuladores normalizados a 4 espacios) compuestas
+> exclusivamente por valores entre comillas invertidas y separadores `,`, `.`,
+> `y` o `and` (deduplicando resultados en orden). Las continuaciones **sin
+> comillas invertidas** no se leen de forma intencionada para evitar absorber
+> notas en prosa como rutas o comandos. Si `proposal.md` omite `Rutas
+> permitidas`, `Contratos de solo lectura`, `## 5. Criterios de aceptación` o
+> `## 6. Fuera de alcance`, los campos correspondientes (`allowed_paths`,
+> `read_only_contracts`, `acceptance_criteria`, `out_of_scope`) se exportan
+> como `[]`. `constitution_gates` filtra además placeholders de plantilla
+> (`[...]`, `<...>`). Si se omiten `Red (opcional)` o `Comandos permitidos
+> (opcional)`, `"permissions"` se exporta como
 > `{"network": null, "allowed_commands": []}` sin alterar `scope`.
 
 ---

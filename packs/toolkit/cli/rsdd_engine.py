@@ -201,20 +201,7 @@ def _extract_path_list(text: str, label_prefix: str) -> list[str]:
 
     def _parse_tokens(raw: str) -> list[str]:
         s = raw.strip()
-        if not s:
-            return []
-        lowered = s.lower()
-        if any(
-            tok in lowered
-            for tok in ("ninguna restricción", "lista de rutas", "sin restricción", "lista de comandos")
-        ) or lowered in (
-            "ninguno",
-            "ninguna",
-            "ninguno.",
-            "ninguna.",
-            "n/a",
-            "-",
-        ):
+        if not s or _is_unrestricted(s):
             return []
         backticked = [item.strip() for item in BACKTICK_CMD_RE.findall(s) if item.strip()]
         items = backticked if backticked else [p.strip(" []().;") for p in s.split(",")]
@@ -226,8 +213,12 @@ def _extract_path_list(text: str, label_prefix: str) -> list[str]:
             out.append(norm)
         return out
 
-    cleaned: list[str] = _parse_tokens(m.group("rest"))
-    base_indent = len(m.group("indent"))
+    raw_rest = m.group("rest")
+    unrestricted = _is_unrestricted(raw_rest)
+    cleaned: list[str] = _parse_tokens(raw_rest)
+    base_indent = _indent_width(m.group("indent"))
+    continuation_indent = base_indent
+    continuation_allowed = True
     after_lines = text[m.end() :].splitlines()
     if after_lines and after_lines[0] == "":
         after_lines = after_lines[1:]
@@ -238,19 +229,55 @@ def _extract_path_list(text: str, label_prefix: str) -> list[str]:
             break
         sub_m = re.match(r"^(?P<subindent>[ \t]*)-\s+(?P<val>.+)$", line)
         if sub_m:
-            if len(sub_m.group("subindent")) <= base_indent:
+            sub_indent = _indent_width(sub_m.group("subindent"))
+            if sub_indent <= base_indent:
                 break
+            continuation_indent = sub_indent
+            continuation_allowed = True
             cleaned.extend(_parse_tokens(sub_m.group("val")))
             continue
-        indent = len(line) - len(line.lstrip(" \t"))
+        leading_ws = line[: len(line) - len(line.lstrip(" \t"))]
+        indent = _indent_width(leading_ws)
         if indent <= base_indent:
             break
+        if (
+            continuation_allowed
+            and not unrestricted
+            and _is_continuation_path_line(stripped)
+            and indent > continuation_indent
+        ):
+            cleaned.extend(_parse_tokens(stripped))
+            continue
+        continuation_allowed = False
 
     deduped: list[str] = []
     for item in cleaned:
         if item not in deduped:
             deduped.append(item)
     return deduped
+
+
+def _indent_width(prefix: str) -> int:
+    return len(prefix.expandtabs(4))
+
+
+def _is_unrestricted(raw: str) -> bool:
+    lowered = raw.strip().lower()
+    return any(
+        tok in lowered
+        for tok in ("ninguna restricción", "lista de rutas", "sin restricción", "lista de comandos")
+    ) or lowered in ("ninguno", "ninguna", "ninguno.", "ninguna.", "n/a", "-")
+
+
+def _is_continuation_path_line(line: str) -> bool:
+    if not line or line[0] in "-*+":
+        return False
+    if not BACKTICK_CMD_RE.search(line):
+        return False
+    remainder = BACKTICK_CMD_RE.sub("", line)
+    remainder = re.sub(r"\b(?:y|and)\b", "", remainder, flags=re.IGNORECASE)
+    remainder = remainder.replace(",", " ").replace(".", " ").strip()
+    return not remainder
 
 
 VALID_NETWORK_POLICIES = ("none", "local", "restricted")

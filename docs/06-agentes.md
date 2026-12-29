@@ -90,7 +90,7 @@ mismo PR.
 ## 5. Mínimo privilegio y sandbox
 
 - Cada agente escribe solo en su ámbito.
-- `proposal.md` permite declarar opcionalmente `Red (opcional)` (`none` | `local` | `restricted`) y `Comandos permitidos (opcional)` para que un runtime externo aplique mínimo privilegio en su sandbox vía `rsdd change export`.
+- `proposal.md` permite declarar opcionalmente `Red (opcional)` (`none` | `local` | `restricted`) y `Comandos permitidos (opcional)` para que un runtime externo aplique mínimo privilegio en su sandbox vía `rsdd change export`. `Comandos permitidos` admite listas en una línea, sub-viñetas o continuaciones sangradas (espacios o tabuladores) con comillas invertidas y separadores `,`, `.`, `y` o `and`; las continuaciones sin comillas invertidas se ignoran de forma intencionada.
 - El implementador no puede editar `/spec` ni tests de aceptación.
 - El acceso a secretos es explícito y temporal.
 - Los comandos destructivos se ejecutan solo en entornos aislados.

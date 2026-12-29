@@ -209,7 +209,11 @@ python packs/toolkit/cli/rsdd.py review pack <NNN-slug> --out review-pack.md
 - `rsdd review check-scope` valida el diff frente a `allowed_paths`,
   `read_only_contracts`, solo lectura en `spec/archive/` y deriva de spec
   durante implementación (`SPEC-DRIFT-DURING-BUILD`, con escape explícito
-  `--allow-spec-drift` para cierre).
+  `--allow-spec-drift` para cierre). Tanto `Rutas permitidas` como
+  `Contratos de solo lectura` admiten continuaciones multilínea sangradas
+  (espacios o tabuladores) siempre que usen comillas invertidas y separadores
+  `,`, `.`, `y` o `and`; las continuaciones sin comillas invertidas se ignoran
+  de forma intencionada para no confundir prosa con rutas.
 - `rsdd review pack` compila un contexto limpio con checklist criterio por
   criterio, 6 preguntas adversariales (incluyendo la **regla de falsabilidad**),
   checklist de seguridad acotada al diff cuando `E >= 1` y plantilla de

@@ -10,6 +10,21 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.14.1] — 2026-12-29
+
+### Corregido
+
+- **Lectura multilínea de listas de rutas y comandos en `proposal.md` (`VER-R15`)**:
+  `_extract_path_list()` en `packs/toolkit/cli/rsdd_engine.py` ahora lee líneas
+  de continuación sangradas (con espacios o tabuladores normalizados a 4 espacios
+  vía `_indent_width()`) que contengan exclusivamente valores entre comillas
+  invertidas y separadores `,`, `.`, `y` o `and` en `Rutas permitidas`,
+  `Contratos de solo lectura` y `Comandos permitidos`, evitando perder rutas
+  protegidas (`CONTRACT-READONLY`) o comandos permitidos al exportar el
+  manifiesto. Las continuaciones sin comillas invertidas siguen ignorándose de
+  forma intencionada. Reutiliza `_is_unrestricted()` en `_parse_tokens()` sin
+  alterar `schema_version` (`1.2`).
+
 ## [1.14.0] — 2026-12-20
 
 ### Corregido
