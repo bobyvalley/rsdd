@@ -10,6 +10,7 @@ verificación. Si superas 15–20 tareas, divide el cambio.
       Verificación: [Test de dominio / integración / comprobación manual]
       Dependencias: [Ninguna]
       Asignable a: [agente-testing | agente-backend | persona]
+      Perfil modelo (opcional): [architect | executor]
       Estado: PENDING
 
 - [ ] T02  [Descripción concreta de la tarea]
@@ -17,6 +18,7 @@ verificación. Si superas 15–20 tareas, divide el cambio.
       Verificación: [Puertas Capa 1 + test de escenario X]
       Dependencias: [T01]
       Asignable a: [agente-backend]
+      Perfil modelo (opcional): [architect | executor]
       Estado: PENDING
 
 ## Checklist de cierre del cambio (Pasos 8 y 9)

@@ -66,6 +66,7 @@ topológicamente por `Dependencias:`):
       "verification": "unittest",
       "dependencies": [],
       "assignee": "agente-backend",
+      "model_tier": "executor",
       "status": "PENDING"
     }
   ],
@@ -88,6 +89,9 @@ topológicamente por `Dependencias:`):
 > (`[...]`, `<...>`). Si se omiten `Red (opcional)` o `Comandos permitidos
 > (opcional)`, `"permissions"` se exporta como
 > `{"network": null, "allowed_commands": []}` sin alterar `scope`.
+> Cada tarea en `"tasks"` puede declarar opcionalmente `Perfil modelo:`
+> (`architect` | `executor`) en `tasks.md`; si se omite o conserva placeholder,
+> se exporta como `"model_tier": null`.
 
 ---
 

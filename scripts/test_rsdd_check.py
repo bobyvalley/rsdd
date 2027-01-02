@@ -687,6 +687,80 @@ class RsddCheckTests(unittest.TestCase):
                 report_non_gf.warnings,
             )
 
+    def test_parse_proposal_parent_ignores_ninguno_with_notes_and_keeps_valid_ids(self) -> None:
+        self.assertIsNone(
+            rsdd_check.parse_proposal_parent("- Padre (opcional): Ninguno (cambio raíz de Fase 4).\n")
+        )
+        self.assertIsNone(
+            rsdd_check.parse_proposal_parent("- Padre (opcional): None (standalone)\n")
+        )
+        self.assertIsNone(
+            rsdd_check.parse_proposal_parent("- Padre (opcional): N/A — independiente\n")
+        )
+        self.assertEqual(
+            rsdd_check.parse_proposal_parent("- Padre (opcional): `008-epic-core` (épica principal).\n"),
+            "008-epic-core",
+        )
+        self.assertEqual(
+            rsdd_check.parse_proposal_parent("- Padre (opcional): none-auth\n"),
+            "none-auth",
+        )
+
+    def test_check_markdown_links_respects_gitignore_outside_and_inside_git(self) -> None:
+        import subprocess
+
+        # 1. Directorio sin Git con .gitignore (incluyendo patrón anclado /data/)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".gitignore").write_text("/data/\nignored_doc.md\n", encoding="utf-8")
+            (root / "README.md").write_text("Ver [ok](ok.md).\n", encoding="utf-8")
+            (root / "ok.md").write_text("# OK\n", encoding="utf-8")
+            (root / "data" / "plugins").mkdir(parents=True)
+            (root / "data" / "plugins" / "README.md").write_text(
+                "Enlace [roto](no-existe.md).\n", encoding="utf-8"
+            )
+            (root / "ignored_doc.md").write_text(
+                "Enlace [roto](tampoco-existe.md).\n", encoding="utf-8"
+            )
+            (root / "docs" / "data").mkdir(parents=True)
+            (root / "docs" / "data" / "not_ignored.md").write_text(
+                "Ver [ok](../../ok.md).\n", encoding="utf-8"
+            )
+            report = rsdd_check.Report()
+            rsdd_check.check_markdown_links(root, report)
+            self.assertEqual(report.errors, [], report.errors)
+
+            # Verificar que docs/data/not_ignored.md NO es silenciado por /data/
+            root_resolved = root.resolve()
+            scanned = {
+                p.relative_to(root_resolved).as_posix()
+                for p in rsdd_check.iter_project_files(root_resolved, suffix=".md")
+            }
+            self.assertIn("docs/data/not_ignored.md", scanned)
+            self.assertNotIn("data/plugins/README.md", scanned)
+
+        # 2. Repositorio Git real con .gitignore
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            (root / ".gitignore").write_text("data/\n", encoding="utf-8")
+            (root / "README.md").write_text("Ver [ok](ok.md).\n", encoding="utf-8")
+            (root / "ok.md").write_text("# OK\n", encoding="utf-8")
+            (root / "data" / "hermes").mkdir(parents=True)
+            (root / "data" / "hermes" / "broken.md").write_text(
+                "Enlace [roto](inexistente.md).\n", encoding="utf-8"
+            )
+            report_git = rsdd_check.Report()
+            rsdd_check.check_markdown_links(root, report_git)
+            self.assertEqual(report_git.errors, [], report_git.errors)
+
+            # Un archivo NO ignorado con enlace roto SÍ se detecta
+            (root / "docs").mkdir()
+            (root / "docs" / "bad.md").write_text("Ver [roto](falta.md).\n", encoding="utf-8")
+            report_bad = rsdd_check.Report()
+            rsdd_check.check_markdown_links(root, report_bad)
+            self.assertTrue(any("bad.md" in e for e in report_bad.errors), report_bad.errors)
+
 
 if __name__ == "__main__":
     unittest.main()

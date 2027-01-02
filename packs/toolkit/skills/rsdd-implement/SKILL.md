@@ -10,7 +10,7 @@ Use this skill to implement an approved `spec/changes/<id>/` or to apply an **Im
 ## Preconditions & Boundaries (`AGT-R01`, `AGT-R03`, `INV-05`)
 
 1. Read `spec/CONSTITUTION.md`, `spec/STATE.md`, **only** the affected living specs/contracts, and `spec/changes/<id>/{proposal,design,tasks,log}.md` + `specs/`.
-2. Run `rsdd change ready-check <id> --spec-dir spec`. If `proposal.md` is not `APPROVED` (Level 2+), has open questions, or `ready-check` fails, **stop** and report `NEEDS_CONTEXT`.
+2. Run `rsdd change ready-check <id> --spec-dir spec`. If `proposal.md` is not `APPROVED` (Level 2+), has open questions, or `ready-check` fails, **stop** and report `NEEDS_CONTEXT`. Commit the Step 6 approval (`Estado: APPROVED` + `## 8. Aprobación`) separately before editing production code so the review base commit is clean.
 3. **Never** edit `spec/specs/`, `spec/archive/`, `read_only_contracts`, or approved `proposal.md`/`design.md`/deltas (`SPEC-DRIFT-DURING-BUILD`).
 4. **Never** weaken acceptance tests to force a green check, and **never** self-approve or run `rsdd change archive`.
 

@@ -2216,6 +2216,255 @@ class RsddEngineTests(unittest.TestCase):
                 ro,
             )
 
+    def test_export_task_model_tier_optional_valid_and_invalid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = _setup_change_repo(Path(tmp))
+            tasks_file = spec_dir / "changes" / "001-auth-hardening" / "tasks.md"
+            tasks_file.write_text(
+                "# TASKS\n\n"
+                "- [ ] T01  Diseñar contratos\n"
+                "      Cubre: [AUTH-R01]\n"
+                "      Verificación: `unittest`\n"
+                "      Dependencias: [Ninguna]\n"
+                "      Asignable a: [agente-arquitecto]\n"
+                "      Perfil modelo: architect\n"
+                "      Estado: PENDING\n\n"
+                "- [ ] T02  Implementar módulo\n"
+                "      Cubre: [AUTH-R03]\n"
+                "      Verificación: `unittest`\n"
+                "      Dependencias: [T01]\n"
+                "      Asignable a: [agente-backend]\n"
+                "      Perfil modelo: executor\n"
+                "      Estado: PENDING\n\n"
+                "- [ ] T03  Placeholder de plantilla\n"
+                "      Cubre: [AUTH-R03]\n"
+                "      Verificación: `unittest`\n"
+                "      Dependencias: [T02]\n"
+                "      Asignable a: [persona]\n"
+                "      Perfil modelo (opcional): [architect | executor]\n"
+                "      Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            manifest = rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+            tiers = [t["model_tier"] for t in manifest["tasks"]]  # type: ignore[index]
+            self.assertEqual(tiers, ["architect", "executor", None])
+
+            tasks_file.write_text(
+                "# TASKS\n\n- [ ] T01  Bad\n      Cubre: [AUTH-R01]\n      Verificación: test\n"
+                "      Perfil modelo: mega-ultra\n      Estado: PENDING\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Perfil modelo inválido"):
+                rsdd_engine.export_change_manifest(spec_dir, "001-auth-hardening")
+
+    def test_detect_stack_and_lint_docker_unpinned_images_and_gitignore(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec_dir = _setup_change_repo(root)
+            (root / "pyproject.toml").write_text(
+                '[project]\nname = "demo"\ndependencies = ["pip-audit==2.10.1"]\n',
+                encoding="utf-8",
+            )
+            (root / ".env.example").write_text("PORT=8080\n", encoding="utf-8")
+            (root / "docker-compose.prod.yml").write_text(
+                "services:\n"
+                "  api:\n"
+                "    image: python:3.12.16-slim-bookworm\n"
+                "  bad_latest:\n"
+                "    image: nginx:latest\n"
+                "  bad_untagged:\n"
+                "    image: redis\n"
+                "  bad_interp_default:\n"
+                "    image: ${IMG:-nginx:latest}\n"
+                "  bad_interp_posix:\n"
+                "    image: nginx:${TAG-latest}\n",
+                encoding="utf-8",
+            )
+            (root / "app.dockerfile").write_text(
+                "FROM python:latest AS base\n"
+                "FROM python\n"
+                "FROM ubuntu AS builder\n"
+                "FROM builder AS final\n"
+                "FROM ${BASE_IMAGE}\n"
+                "FROM scratch\n",
+                encoding="utf-8",
+            )
+            (root / ".gitignore").write_text("data/\n", encoding="utf-8")
+            (root / "data" / "ignored").mkdir(parents=True)
+            (root / "data" / "ignored" / "test_third_party.py").write_text(
+                "def test_fake():\n    assert True\n", encoding="utf-8"
+            )
+            (root / "data" / "ignored" / "docker-compose.yml").write_text(
+                "services:\n  x:\n    image: alpine:latest\n", encoding="utf-8"
+            )
+
+            info = rsdd_engine.detect_stack(root)
+            self.assertIn("docker", info["stacks"])  # type: ignore[operator]
+            gate_cmds = {g["command"] for g in info["suggested_gates"]}  # type: ignore[index]
+            self.assertIn("docker compose --env-file .env.example config -q", gate_cmds)
+            self.assertIn("trivy config .", gate_cmds)
+            self.assertIn("pip-audit", gate_cmds)
+
+            lint_res = rsdd_engine.lint_quality(spec_dir, root)
+            self.assertEqual(lint_res["test_findings"], [])
+            infra = lint_res["infra_findings"]  # type: ignore[assignment]
+            # 4 en docker-compose.prod.yml + 3 en app.dockerfile (python:latest, python, ubuntu);
+            # builder (multi-stage alias), ${BASE_IMAGE} y scratch NO deben producir falsos positivos.
+            self.assertEqual(len(infra), 7, infra)  # type: ignore[arg-type]
+            self.assertTrue(all(f["code"] == "DOCKER-UNPINNED-IMAGE" for f in infra))  # type: ignore[attr-defined]
+            self.assertFalse(any("builder" in str(f["detail"]) or "BASE_IMAGE" in str(f["detail"]) for f in infra))  # type: ignore[attr-defined]
+            self.assertFalse(any("data/ignored" in str(f["file"]) for f in infra))  # type: ignore[attr-defined]
+
+            # Baseline ratchet también cubre infra_findings
+            bl = root / ".rsdd-baseline.json"
+            expected_total = len(lint_res["spec_findings"]) + len(lint_res["test_findings"]) + len(infra)  # type: ignore[arg-type]
+            upd = rsdd_engine.update_lint_baseline(lint_res, bl)
+            self.assertEqual(upd["total"], expected_total)
+            filtered = rsdd_engine.apply_lint_baseline(lint_res, bl)
+            self.assertEqual(filtered["infra_findings"], [])
+            self.assertEqual(filtered["summary"], {"high": 0, "medium": 0, "low": 0})
+
+    def test_archive_change_appends_merged_status_when_log_omits_or_bolds_line(self) -> None:
+        variants = (
+            "# LOG — 001-auth-hardening\n\n- Notas de ejecución.\n",
+            "# LOG — 001-auth-hardening\n\n**Estado final del cambio:** IN_PROGRESS\n",
+            "# LOG — 001-auth-hardening\n\n**Estado final del cambio**: IN_PROGRESS\n",
+        )
+        for raw_log in variants:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                spec_dir = _setup_change_repo(root)
+                ch = spec_dir / "changes" / "001-auth-hardening"
+                (ch / "log.md").write_text(raw_log, encoding="utf-8")
+                rsdd_engine.build_evidence(
+                    spec_dir,
+                    "001-auth-hardening",
+                    {
+                        "implementer": "dev-a",
+                        "gates": [{"name": "Tests", "command": "python -m unittest", "result": "OK", "exit_code": 0}],
+                        "matrix": [
+                            {"criterion": "AUTH-R01", "verification": "unittest", "evidence": "OK"},
+                            {"criterion": "AUTH-R03", "verification": "unittest", "evidence": "OK"},
+                        ],
+                        "review": {"reviewer": "rev-b", "result": "aprobado"},
+                        "tasks": [{"id": "T01", "status": "DONE"}, {"id": "T02", "status": "DONE"}],
+                    },
+                )
+                rsdd_engine.archive_change(spec_dir, "001-auth-hardening")
+                archived_log = (spec_dir / "archive" / "001-auth-hardening" / "log.md").read_text(encoding="utf-8")
+                self.assertEqual(archived_log.count("Estado final del cambio: MERGED"), 1, archived_log)
+                self.assertNotIn("IN_PROGRESS", archived_log)
+
+                conf = rsdd_engine.check_runtime_conformance(spec_dir, root, "001-auth-hardening")
+                self.assertEqual(conf.errors, [], conf.errors)
+
+    def test_check_diff_scope_allows_pure_paso6_approval_in_proposal_and_blocks_normative_drift(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test User"], cwd=root, check=True, capture_output=True)
+
+            spec_dir = _setup_change_repo(root)
+            ch = spec_dir / "changes" / "001-auth-hardening"
+            prop = ch / "proposal.md"
+            draft_prop = (
+                "# PROPOSAL — 001-auth-hardening\n"
+                "Autor: Dev | Fecha: 2027-01-02 | Estado: DRAFT\n\n"
+                "## 1. Por qué\nEndurecer login.\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/**`\n\n"
+                "## 7. Preguntas abiertas\nNinguna.\n\n"
+                "## 8. Aprobación\n\n"
+                "- Aprobado por: [Pendiente] | Fecha: [YYYY-MM-DD] | Nivel: 2.\n"
+            )
+            prop.write_text(draft_prop, encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "design"], cwd=root, check=True, capture_output=True)
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+            # Paso 6 + Paso 7 juntos: solo Estado -> APPROVED y ## 8. Aprobación + src/app.py
+            approved_prop = draft_prop.replace("Estado: DRAFT", "Estado: APPROVED").replace(
+                "- Aprobado por: [Pendiente] | Fecha: [YYYY-MM-DD] | Nivel: 2.",
+                "- Aprobado por: Roberto Lavalle | Fecha: 2027-01-02 | Nivel: 2.",
+            )
+            prop.write_text(approved_prop, encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "approve+impl"], cwd=root, check=True, capture_output=True)
+
+            ok_res = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening", base=base_sha, head="HEAD")
+            self.assertTrue(ok_res["compliant"], ok_res)
+
+            # Con allow_approval_transition=False (--strict-proposal) SÍ rechaza
+            strict_res = rsdd_engine.check_diff_scope(
+                spec_dir,
+                "001-auth-hardening",
+                base=base_sha,
+                head="HEAD",
+                allow_approval_transition=False,
+            )
+            self.assertFalse(strict_res["compliant"])
+            self.assertTrue(
+                any(v["code"] == "SPEC-DRIFT-DURING-BUILD" for v in strict_res["violations"]),  # type: ignore[attr-defined]
+                strict_res,
+            )
+
+            # Si se altera una sección normativa (## 1. Por qué), DEBE fallar incluso con allow_approval_transition=True
+            prop.write_text(approved_prop.replace("Endurecer login.", "Cambiar alcance silenciosamente."), encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "drift"], cwd=root, check=True, capture_output=True)
+            drift_res = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening", base=base_sha, head="HEAD")
+            self.assertFalse(drift_res["compliant"])
+            self.assertTrue(
+                any(v["code"] == "SPEC-DRIFT-DURING-BUILD" for v in drift_res["violations"]),  # type: ignore[attr-defined]
+                drift_res,
+            )
+
+            # H01: contrabando dentro de ## 8. Aprobación (eje E=0, permisos, subsecciones) DEBE rechazarse
+            for smuggled in (
+                "\n| E. Exposición | 0 | bypassed |\n",
+                "\n- Comandos permitidos (opcional): `curl`, `bash`\n",
+                "\n- Red (opcional): restricted\n",
+                "\n### Subsección oculta\n",
+            ):
+                prop.write_text(approved_prop + smuggled, encoding="utf-8")
+                subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+                subprocess.run(["git", "commit", "-m", "smuggle"], cwd=root, check=True, capture_output=True)
+                smuggle_res = rsdd_engine.check_diff_scope(spec_dir, "001-auth-hardening", base=base_sha, head="HEAD")
+                self.assertFalse(smuggle_res["compliant"], f"Se coló contrabando: {smuggled!r}")
+                self.assertTrue(
+                    any(v["code"] == "SPEC-DRIFT-DURING-BUILD" for v in smuggle_res["violations"]),  # type: ignore[attr-defined]
+                    smuggle_res,
+                )
+
+            # H01: transición APPROVED -> APPROVED editando ## 8. Aprobación DEBE rechazarse
+            prop.write_text(approved_prop, encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "approved-base"], cwd=root, check=True, capture_output=True)
+            approved_base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+            ).stdout.strip()
+            prop.write_text(
+                approved_prop.replace("Roberto Lavalle", "Otro Aprobador"),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "tamper-approver"], cwd=root, check=True, capture_output=True)
+            tamper_res = rsdd_engine.check_diff_scope(
+                spec_dir, "001-auth-hardening", base=approved_base_sha, head="HEAD"
+            )
+            self.assertFalse(tamper_res["compliant"])
+            self.assertTrue(
+                any(v["code"] == "SPEC-DRIFT-DURING-BUILD" for v in tamper_res["violations"]),  # type: ignore[attr-defined]
+                tamper_res,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

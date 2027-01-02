@@ -1,7 +1,7 @@
 # STATE — Estado actual de R-SDD
 
-Última actualización: 2026-12-29 por rsdd state sync
-Última sincronización de specs: 2026-12-29 (025-listas-multilinea-proposal)
+Última actualización: 2027-01-02 por rsdd state sync
+Última sincronización de specs: 2027-01-02 (026-higiene-gitignore-docker-y-ergonomia)
 Modo de trabajo: Secuencial
 Fase actual (ROADMAP): v1.12.0 — Fases 1 a 17 DONE
 
@@ -11,10 +11,11 @@ Fase actual (ROADMAP): v1.12.0 — Fases 1 a 17 DONE
 |---|---|---|---|---|---|
 | — | — | — | — | — | Ninguno |
 
-No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi`, `016-checks-antipatrones-y-falsabilidad`, `017-agent-skills-y-repair-brief`, `018-ratchet-detect-y-diff-hash`, `019-skill-implement-y-flujo-sin-codigo`, `020-secretos-lint-y-alerta-wip`, `021-parent-granularidad-y-evidence-input`, `022-ready-check-permisos-y-traza`, `023-packaging-windows-y-java-maven`, `024-archive-y-review-ergonomia`, `025-listas-multilinea-proposal` están archivados.
+No hay cambios activos. Los cambios `000-fundacion-rsdd`, `001-evidencia-ejecutable`, `002-pulido-v021-y-licencia`, `003-capas-contratos-y-flujos`, `004-toolkit-cli-y-github-action`, `005-studio-ingles-y-multirepo`, `006-motor-determinista-deltas-y-manifiesto`, `007-alcance-y-objetivo-en-manifiesto`, `008-fricciones-fase2-speklay`, `009-cierre-atomico-y-bugs-motor`, `010-estabilizacion-v100`, `011-concurrencia-state-y-deltas`, `012-metricas-verificacion`, `013-adaptadores-ide-y-docs-en`, `014-calidad-semantica-y-revision`, `015-ejemplo-ejecutable-y-pypi`, `016-checks-antipatrones-y-falsabilidad`, `017-agent-skills-y-repair-brief`, `018-ratchet-detect-y-diff-hash`, `019-skill-implement-y-flujo-sin-codigo`, `020-secretos-lint-y-alerta-wip`, `021-parent-granularidad-y-evidence-input`, `022-ready-check-permisos-y-traza`, `023-packaging-windows-y-java-maven`, `024-archive-y-review-ergonomia`, `025-listas-multilinea-proposal`, `026-higiene-gitignore-docker-y-ergonomia` están archivados.
 
 ## 2. Última acción relevante
 
+- 2027-01-02: archivado cambio `026-higiene-gitignore-docker-y-ergonomia` vía `rsdd change archive`.
 - 2026-12-29: archivado cambio `025-listas-multilinea-proposal` vía `rsdd change archive`.
 - 2026-12-20: archivado cambio `024-archive-y-review-ergonomia` vía `rsdd change archive`.
 - 2026-12-19: archivado cambio `023-packaging-windows-y-java-maven` vía `rsdd change archive`.

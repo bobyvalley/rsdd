@@ -43,7 +43,7 @@ instalarse sin dependencias con `pip install .` / `pipx install .` (`rsdd --vers
 | `python packs/toolkit/cli/rsdd.py state sync [--check] [--json]` | Reconstruye `## 1. Cambios activos` en `STATE.md` desde `changes/` y `archive/` |
 | `python packs/toolkit/cli/rsdd.py metrics [--max-wip 3] [--json] [--out reporte.md]` | Calcula métricas de verificación (`VER-R07`) y alerta si se supera el límite WIP en solo lectura |
 | `python packs/toolkit/cli/rsdd.py lint [--baseline <ruta> | --update-baseline <ruta>] [--strict] [--json]` | Audita ambigüedad en specs, verde falso en tests y fugas de secretos (`INV-04`, `VER-R12`) |
-| `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug> [--allow-spec-drift]` | Verifica archivos del diff frente a `scope`, solo lectura en `archive/` y deriva de spec (`SPEC-DRIFT-DURING-BUILD`) |
+| `python packs/toolkit/cli/rsdd.py review check-scope <NNN-slug> [--allow-spec-drift] [--strict-state] [--strict-proposal]` | Verifica archivos del diff frente a `scope`, solo lectura en `archive/` y deriva de spec (`SPEC-DRIFT-DURING-BUILD`), tolerando `STATE.md` sincronizado y transiciones puras de aprobación Paso 6 |
 | `python packs/toolkit/cli/rsdd.py review pack <NNN-slug> [--out pack.md]` | Compila paquete adversarial de contexto limpio para Capa 3 (6 preguntas, seguridad acotada si `E >= 1` e *Implementation Repair Brief*) |
 
 Tests unitarios del CLI:

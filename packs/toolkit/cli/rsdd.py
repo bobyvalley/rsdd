@@ -74,6 +74,21 @@ def get_version() -> str:
 
 
 def _import_engine():
+    sibling = (CLI_DIR / "rsdd_engine.py").resolve()
+    for mod_name in ("rsdd_engine", "packs.toolkit.cli.rsdd_engine"):
+        cached = sys.modules.get(mod_name)
+        cached_file = getattr(cached, "__file__", None)
+        if cached is not None and cached_file and Path(cached_file).resolve() == sibling:
+            return cached
+    if sibling.is_file():
+        if __name__ == "__main__":
+            sys.modules.setdefault("rsdd", sys.modules[__name__])
+        spec = importlib.util.spec_from_file_location("rsdd_engine", sibling)
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["rsdd_engine"] = mod
+            spec.loader.exec_module(mod)
+            return mod
     try:
         from packs.toolkit.cli import rsdd_engine  # type: ignore[import-not-found]
 
@@ -369,6 +384,20 @@ def create_change(
         raise ValueError(f"Nivel inválido '{level}' para carpeta de cambio (usa 1, 2 o 3)")
 
     num = next_change_number(spec_dir)
+    prefix_match = CHANGE_NUM_PATTERN.match(slug)
+    if prefix_match:
+        prefix_num = int(prefix_match.group(1))
+        stripped_slug = slug[prefix_match.end() :]
+        if not stripped_slug or not SLUG_PATTERN.match(stripped_slug):
+            raise ValueError(f"Slug inválido '{slug}' (usa kebab-case: [a-z0-9-])")
+        if prefix_num == num:
+            slug = stripped_slug
+        else:
+            raise ValueError(
+                f"El slug '{slug}' incluye prefijo numérico '{prefix_num:03d}-' "
+                f"que no coincide con el siguiente consecutivo '{num:03d}-'. "
+                f"Pasa solo '{stripped_slug}' (la CLI autonumera automáticamente)."
+            )
     change_id = f"{num:03d}-{slug}"
     change_dir = spec_dir / "changes" / change_id
     if change_dir.exists():
@@ -720,6 +749,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Trata spec/STATE.md como OUT-OF-SCOPE si no aparece en scope.allowed_paths (incluso sincronizado)",
     )
+    p_rev_scope.add_argument(
+        "--strict-proposal",
+        action="store_true",
+        help="Rechaza incluso transiciones puras de aprobación Paso 6 (Estado -> APPROVED y ## 8. Aprobación) en proposal.md",
+    )
     p_rev_scope.add_argument("--json", action="store_true")
 
     return parser
@@ -1018,6 +1052,7 @@ def main(argv: list[str] | None = None) -> int:
                     files=files_list,
                     allow_spec_drift=args.allow_spec_drift,
                     allow_state_sync=not args.strict_state,
+                    allow_approval_transition=not args.strict_proposal,
                 )
             except FileNotFoundError as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)

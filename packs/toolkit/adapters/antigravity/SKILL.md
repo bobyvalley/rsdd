@@ -5,6 +5,8 @@ description: "Apply R-SDD (Risk-Scaled Spec-Driven Development) lifecycle, A-E r
 
 # R-SDD Skill
 
+> **Nota:** Esta es la skill única ligera (`--adapter antigravity`, ruta `.agent/skills/rsdd/SKILL.md`). Si ya utilizas el paquete modular de 5 *Agent Skills* estándar (`--adapter agents-skills` en `.agents/skills/rsdd-*/`), puedes omitir este adaptador para evitar duplicar instrucciones.
+
 Follow `AGENTS.md` and `/spec` as the canonical source of truth:
 
 1. **Startup**: Read `spec/CONSTITUTION.md`, `spec/STATE.md`, and only the affected domain specs in `spec/specs/<domain>/spec.md`.

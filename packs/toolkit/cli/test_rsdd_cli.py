@@ -637,6 +637,10 @@ class RsddCliTests(unittest.TestCase):
         engine = rsdd._import_engine()
         self.assertTrue(hasattr(engine, "lint_quality"))
         self.assertTrue(hasattr(engine, "detect_stack"))
+        self.assertEqual(
+            Path(engine.__file__).resolve(),
+            (rsdd.CLI_DIR / "rsdd_engine.py").resolve(),
+        )
 
     def test_resolve_repo_root_sysconfig_and_target_layout(self) -> None:
         from unittest import mock
@@ -770,6 +774,105 @@ class RsddCliTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 rc_strict = rsdd.main(
                     ["review", "check-scope", "001-demo-scope", "--spec-dir", str(root / "spec"), "--files", "spec/STATE.md", "--strict-state"]
+                )
+            self.assertEqual(rc_strict, 1)
+
+    def test_change_new_normalizes_matching_numeric_prefix_and_rejects_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(root), "--profile", "standard"])
+            spec_dir = root / "spec"
+
+            # Prefijo coincidente con el consecutivo (001-) se normaliza a 001-mi-cambio (no 001-001-...)
+            with redirect_stdout(io.StringIO()):
+                rc_match = rsdd.main(
+                    ["change", "new", "001-mi-cambio", "--level", "1", "--spec-dir", str(spec_dir)]
+                )
+            self.assertEqual(rc_match, 0)
+            self.assertTrue((spec_dir / "changes" / "001-mi-cambio" / "proposal.md").is_file())
+            self.assertFalse((spec_dir / "changes" / "001-001-mi-cambio").exists())
+
+            # Prefijo desajustado (099- cuando toca 002-) falla con mensaje claro
+            err_buf = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(err_buf):
+                rc_mismatch = rsdd.main(
+                    ["change", "new", "099-otro", "--level", "1", "--spec-dir", str(spec_dir)]
+                )
+            self.assertEqual(rc_mismatch, 1)
+            self.assertIn("002-", err_buf.getvalue())
+            self.assertIn("otro", err_buf.getvalue())
+
+    def test_pyproject_includes_python_314_classifier(self) -> None:
+        raw = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        if sys.version_info >= (3, 11):
+            import tomllib
+
+            pyproject = tomllib.loads(raw)
+            self.assertIn(
+                "Programming Language :: Python :: 3.14",
+                pyproject["project"]["classifiers"],
+            )
+        else:
+            self.assertIn('"Programming Language :: Python :: 3.14"', raw)
+
+    def test_review_check_scope_cli_strict_proposal_flag(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test User"], cwd=root, check=True, capture_output=True)
+            with redirect_stdout(io.StringIO()):
+                rsdd.main(["init", "--target", str(root), "--profile", "standard"])
+                rsdd.main(["change", "new", "demo-prop", "--level", "2", "--domains", "core", "--spec-dir", str(root / "spec")])
+            prop = root / "spec" / "changes" / "001-demo-prop" / "proposal.md"
+            draft = (
+                "# PROPOSAL — 001-demo-prop\n"
+                "Autor: Dev | Fecha: 2027-01-02 | Estado: DRAFT\n\n"
+                "## 4. Impacto y riesgo\n"
+                "- Rutas permitidas (opcional): `src/**`\n\n"
+                "## 8. Aprobación\n\n"
+                "- Aprobado por: [Pendiente] | Fecha: [YYYY-MM-DD] | Nivel: 2.\n"
+            )
+            prop.write_text(draft, encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "draft"], cwd=root, check=True, capture_output=True)
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+            prop.write_text(
+                draft.replace("Estado: DRAFT", "Estado: APPROVED").replace(
+                    "- Aprobado por: [Pendiente] | Fecha: [YYYY-MM-DD] | Nivel: 2.",
+                    "- Aprobado por: Roberto Lavalle | Fecha: 2027-01-02 | Nivel: 2.",
+                ),
+                encoding="utf-8",
+            )
+            (root / "src").mkdir()
+            (root / "src" / "mod.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "approve+impl"], cwd=root, check=True, capture_output=True)
+
+            with redirect_stdout(io.StringIO()):
+                rc_default = rsdd.main(
+                    ["review", "check-scope", "001-demo-prop", "--spec-dir", str(root / "spec"), "--base", base_sha]
+                )
+            self.assertEqual(rc_default, 0)
+
+            with redirect_stdout(io.StringIO()):
+                rc_strict = rsdd.main(
+                    [
+                        "review",
+                        "check-scope",
+                        "001-demo-prop",
+                        "--spec-dir",
+                        str(root / "spec"),
+                        "--base",
+                        base_sha,
+                        "--strict-proposal",
+                    ]
                 )
             self.assertEqual(rc_strict, 1)
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import re
 import shutil
@@ -23,12 +24,35 @@ from datetime import date
 from pathlib import Path
 
 CLI_DIR = Path(__file__).resolve().parent
-try:
-    from packs.toolkit.cli import rsdd  # type: ignore[import-not-found]  # noqa: E402
-except ImportError:
-    if str(CLI_DIR) not in sys.path:
-        sys.path.insert(0, str(CLI_DIR))
-    import rsdd  # noqa: E402
+
+
+def _load_sibling_rsdd():
+    sibling = (CLI_DIR / "rsdd.py").resolve()
+    for mod_name in ("rsdd", "packs.toolkit.cli.rsdd", "__main__"):
+        cached = sys.modules.get(mod_name)
+        cached_file = getattr(cached, "__file__", None)
+        if cached is not None and cached_file and Path(cached_file).resolve() == sibling and hasattr(cached, "_resolve_repo_root"):
+            return cached
+    if sibling.is_file():
+        spec = importlib.util.spec_from_file_location("rsdd", sibling)
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["rsdd"] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    try:
+        from packs.toolkit.cli import rsdd as pkg_rsdd  # type: ignore[import-not-found]
+
+        return pkg_rsdd
+    except ImportError:
+        if str(CLI_DIR) not in sys.path:
+            sys.path.insert(0, str(CLI_DIR))
+        import rsdd as fallback_rsdd  # noqa: E402
+
+        return fallback_rsdd
+
+
+rsdd = _load_sibling_rsdd()
 
 REPO_ROOT = rsdd._resolve_repo_root()
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -47,6 +71,28 @@ REQ_BLOCK_RE = re.compile(
 REMOVED_LINE_RE = re.compile(r"^\s*-\s*`?\[([A-Z][A-Z0-9]*-R\d+)\]`?\s*([^\n]*)", re.MULTILINE)
 AXIS_ROW_RE = re.compile(r"^\|\s*([A-E])\.\s*[^|]+\|\s*([0-2])\s*\|", re.MULTILINE)
 BACKTICK_CMD_RE = re.compile(r"`([^`\n]+)`")
+VALID_MODEL_TIERS = ("architect", "executor")
+
+
+def _parse_task_model_tier(body: str, tid: str) -> str | None:
+    m = re.search(
+        r"^\s*(?:Perfil(?:\s+de)?\s+modelo|Model\s+tier)(?:\s*\(opcional\))?:\s*(.+)$",
+        body,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if not m:
+        return None
+    raw = m.group(1).strip()
+    if (raw.startswith("[") and raw.endswith("]")) or "|" in raw:
+        return None
+    cleaned = raw.strip("` .").lower()
+    if not cleaned or cleaned in ("ninguno", "ninguna", "none", "n/a", "na", "-", "—"):
+        return None
+    if cleaned not in VALID_MODEL_TIERS:
+        raise ValueError(
+            f"Perfil modelo inválido para {tid}: '{raw}' (usa: {', '.join(VALID_MODEL_TIERS)})"
+        )
+    return cleaned
 
 
 def _parse_tasks_ordered(tasks_text: str) -> list[dict[str, object]]:
@@ -75,6 +121,7 @@ def _parse_tasks_ordered(tasks_text: str) -> list[dict[str, object]]:
             "verification": _field("Verificación").strip("[]"),
             "dependencies": deps,
             "assignee": _field("Asignable a").strip("[]"),
+            "model_tier": _parse_task_model_tier(body, tid),
             "status": _field("Estado") or ("DONE" if done_flag else "PENDING"),
         }
         parsed.append(task_obj)
@@ -813,11 +860,11 @@ def archive_change(
     log_file = change_dir / "log.md"
     if log_file.is_file():
         log_text = rsdd_check.read(log_file)
-        log_text = re.sub(
-            r"Estado final del cambio:[^\n]*",
-            "Estado final del cambio: MERGED",
-            log_text,
-        )
+        final_state_re = re.compile(r"(?:\*\*)?Estado final del cambio(?:\*\*)?:(?:\*\*)?[^\n]*")
+        if final_state_re.search(log_text):
+            log_text = final_state_re.sub("Estado final del cambio: MERGED", log_text)
+        else:
+            log_text = log_text.rstrip() + "\n\nEstado final del cambio: MERGED\n"
         ev_sec_m = re.search(
             r"(^##\s+Evidencia de cierre[^\n]*\n)(.*?)(?=^##\s|\Z)",
             log_text,
@@ -1776,10 +1823,94 @@ def _lint_java_empty_tests(tf_text: str, rel_tf: str) -> list[dict[str, object]]
     return findings
 
 
+_COMPOSE_IMAGE_RE = re.compile(r"^\s*image\s*:\s*['\"]?([^'\"\s#]+)['\"]?", re.IGNORECASE)
+_DOCKERFILE_FROM_RE = re.compile(
+    r"^\s*FROM\s+(?:--platform=\S+\s+)?([^\s#]+)(?:\s+AS\s+([^\s#]+))?",
+    re.IGNORECASE,
+)
+_INTERP_LATEST_RE = re.compile(r"(?::latest$|(?:[:-])latest\})", re.IGNORECASE)
+
+
+def _is_unpinned_docker_image_ref(img: str) -> bool:
+    if "${" in img or img.startswith("$"):
+        return bool(_INTERP_LATEST_RE.search(img))
+    img_no_digest = img.split("@", 1)[0]
+    last_segment = img_no_digest.rsplit("/", 1)[-1]
+    return img_no_digest.lower().endswith(":latest") or ("@" not in img and ":" not in last_segment)
+
+
+def _lint_docker_unpinned_images(root: Path, skip_dirs: set[str]) -> list[dict[str, object]]:
+    findings: list[dict[str, object]] = []
+    if not root.is_dir():
+        return findings
+    root_resolved = root.resolve()
+    for fpath in rsdd_check.iter_project_files(root_resolved, skip_dirs=skip_dirs):
+        name_low = fpath.name.lower()
+        is_compose = (
+            name_low.startswith(("docker-compose", "compose")) and name_low.endswith((".yml", ".yaml"))
+        )
+        is_dockerfile = (
+            name_low == "dockerfile"
+            or name_low.startswith("dockerfile.")
+            or name_low.endswith(".dockerfile")
+        )
+        if not (is_compose or is_dockerfile):
+            continue
+        try:
+            rel_f = fpath.relative_to(root_resolved).as_posix()
+        except ValueError:
+            rel_f = str(fpath)
+        try:
+            lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        stages: set[str] = set()
+        for lineno, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if is_compose:
+                m = _COMPOSE_IMAGE_RE.match(line)
+                if not m:
+                    continue
+                img = m.group(1).strip()
+                if _is_unpinned_docker_image_ref(img):
+                    findings.append(
+                        {
+                            "severity": "MEDIUM",
+                            "code": "DOCKER-UNPINNED-IMAGE",
+                            "file": rel_f,
+                            "line": lineno,
+                            "detail": f"Imagen Docker sin versión pineada: '{img}'",
+                        }
+                    )
+            else:
+                m = _DOCKERFILE_FROM_RE.match(line)
+                if not m:
+                    continue
+                img = m.group(1).strip()
+                alias = m.group(2).strip().lower() if m.group(2) else ""
+                if img.lower() != "scratch" and img.lower() not in stages:
+                    if _is_unpinned_docker_image_ref(img):
+                        findings.append(
+                            {
+                                "severity": "MEDIUM",
+                                "code": "DOCKER-UNPINNED-IMAGE",
+                                "file": rel_f,
+                                "line": lineno,
+                                "detail": f"Imagen base Dockerfile sin versión pineada: '{img}'",
+                            }
+                        )
+                if alias:
+                    stages.add(alias)
+    return findings
+
+
 def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dict[str, object]:
-    """Auditoría estática determinista de ambigüedad en specs y verde falso en tests."""
+    """Auditoría estática determinista de ambigüedad en specs, verde falso en tests y Docker."""
     spec_findings: list[dict[str, object]] = []
     test_findings: list[dict[str, object]] = []
+    infra_findings: list[dict[str, object]] = []
 
     spec_files: list[Path] = []
     specs_dir = spec_dir / "specs"
@@ -1897,11 +2028,10 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                         }
                     )
 
-    if check_tests and root.is_dir():
-        skip_dirs = {".git", "node_modules", "target", "build", "dist", ".venv", "venv", "__pycache__", "archive"}
-        for tf in sorted(root.rglob("*")):
-            if not tf.is_file() or any(part in skip_dirs for part in tf.parts):
-                continue
+    skip_dirs = {".git", "node_modules", "target", "build", "dist", ".venv", "venv", "__pycache__", "archive"}
+    root_resolved = root.resolve()
+    if check_tests and root_resolved.is_dir():
+        for tf in rsdd_check.iter_project_files(root_resolved, skip_dirs=skip_dirs):
             name = tf.name
             is_py_test = name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
             is_java_test = name.endswith(("Test.java", "Tests.java", "IT.java"))
@@ -1909,7 +2039,7 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
             if not (is_py_test or is_java_test or is_js_ts_test):
                 continue
             try:
-                rel_tf = tf.relative_to(root).as_posix()
+                rel_tf = tf.relative_to(root_resolved).as_posix()
             except ValueError:
                 rel_tf = str(tf)
 
@@ -2043,7 +2173,9 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
                 if is_java_test:
                     test_findings.extend(_lint_java_empty_tests(tf_text, rel_tf))
 
-    all_findings = [*spec_findings, *test_findings]
+    infra_findings.extend(_lint_docker_unpinned_images(root_resolved, skip_dirs))
+
+    all_findings = [*spec_findings, *test_findings, *infra_findings]
     summary = {
         "high": sum(1 for f in all_findings if f["severity"] == "HIGH"),
         "medium": sum(1 for f in all_findings if f["severity"] == "MEDIUM"),
@@ -2053,6 +2185,7 @@ def lint_quality(spec_dir: Path, root: Path, *, check_tests: bool = True) -> dic
         "lint_version": "1.0",
         "spec_findings": spec_findings,
         "test_findings": test_findings,
+        "infra_findings": infra_findings,
         "summary": summary,
     }
 
@@ -2074,7 +2207,7 @@ def format_lint_markdown(res: dict[str, object]) -> str:
                 f"- Aviso: deuda reducida en {baseline['resolved']} hallazgo(s); ejecuta `rsdd lint --update-baseline {baseline['path']}` para bajar el trinquete."
             )
     lines.append("")
-    all_items = [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
+    all_items = [*res["spec_findings"], *res["test_findings"], *res.get("infra_findings", [])]  # type: ignore[index,misc]
     if not all_items:
         lines.append("- Sin hallazgos.")
     else:
@@ -2104,6 +2237,7 @@ def apply_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str
 
     new_spec: list[dict[str, object]] = []
     new_test: list[dict[str, object]] = []
+    new_infra: list[dict[str, object]] = []
     inherited = 0
     for item in res["spec_findings"]:  # type: ignore[index]
         fp = lint_fingerprint(item)
@@ -2119,13 +2253,21 @@ def apply_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str
             inherited += 1
         else:
             new_test.append(item)
+    for item in res.get("infra_findings", []):  # type: ignore[attr-defined]
+        fp = lint_fingerprint(item)
+        if remaining[fp] > 0:
+            remaining[fp] -= 1
+            inherited += 1
+        else:
+            new_infra.append(item)
 
-    new_all = [*new_spec, *new_test]
+    new_all = [*new_spec, *new_test, *new_infra]
     resolved = sum(remaining.values())
     return {
         "lint_version": res.get("lint_version", "1.0"),
         "spec_findings": new_spec,
         "test_findings": new_test,
+        "infra_findings": new_infra,
         "summary": {
             "high": sum(1 for f in new_all if f["severity"] == "HIGH"),
             "medium": sum(1 for f in new_all if f["severity"] == "MEDIUM"),
@@ -2142,7 +2284,7 @@ def apply_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str
 
 def update_lint_baseline(res: dict[str, object], baseline_path: Path) -> dict[str, object]:
     """Crea o actualiza el baseline JSON; rechaza subidas de deuda."""
-    all_items = [*res["spec_findings"], *res["test_findings"]]  # type: ignore[index]
+    all_items = [*res["spec_findings"], *res["test_findings"], *res.get("infra_findings", [])]  # type: ignore[index,misc]
     curr_counts = Counter(lint_fingerprint(item) for item in all_items)
     resolved = 0
     if baseline_path.is_file():
@@ -2212,6 +2354,8 @@ def detect_stack(root: Path) -> dict[str, object]:
             _add_gate("Tests", "pytest")
         else:
             _add_gate("Tests", "python -m unittest discover")
+        if "pip-audit" in py_txt:
+            _add_gate("Seguridad Python", "pip-audit")
 
     pkg_json = root / "package.json"
     tsconfig = root / "tsconfig.json"
@@ -2287,6 +2431,26 @@ def detect_stack(root: Path) -> dict[str, object]:
         _add_unique(package_managers, "cargo")
         _add_gate("Tests", "cargo test")
         _add_gate("Lint", "cargo clippy -- -D warnings")
+
+    compose_files = [
+        p
+        for pat in ("docker-compose*.yml", "docker-compose*.yaml", "compose*.yml", "compose*.yaml")
+        for p in root.glob(pat)
+        if p.is_file()
+    ]
+    has_dockerfile = (
+        (root / "Dockerfile").is_file()
+        or any(p.is_file() for p in root.glob("Dockerfile.*"))
+        or any(p.is_file() for p in root.glob("*.dockerfile"))
+    )
+    if compose_files or has_dockerfile:
+        _add_unique(stacks, "docker")
+        if compose_files:
+            if (root / ".env.example").is_file():
+                _add_gate("Docker Compose", "docker compose --env-file .env.example config -q")
+            else:
+                _add_gate("Docker Compose", "docker compose config -q")
+        _add_gate("Seguridad contenedores", "trivy config .")
 
     wf_dir = root / ".github" / "workflows"
     if wf_dir.is_dir() and (any(wf_dir.glob("*.yml")) or any(wf_dir.glob("*.yaml"))):
@@ -2409,6 +2573,112 @@ def _is_state_only_sync_change(repo_root: Path, spec_dir: Path, state_rel: str) 
     return True
 
 
+_APPROVAL_SECTION_RE = re.compile(
+    r"(^##\s+8\.\s+Aprobaci[óo]n[^\n]*\n)(.*?)(?=^##\s|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+_APPROVAL_BULLET_RE = re.compile(
+    r"^\s*-\s*(?:Aprobado por|Approved by|Fecha|Date|Nivel|Level)\s*:",
+    re.IGNORECASE,
+)
+_APPROVAL_FORBIDDEN_FIELD_RE = re.compile(
+    r"(?:Estado|Rutas permitidas|Contratos de solo lectura|Comandos permitidos|Red(?:\s*\(opcional\))?|Network(?:\s*\(opcional\))?|Padre(?:\s*\(opcional\))?|Parent(?:\s*\(opcional\))?)\s*:",
+    re.IGNORECASE,
+)
+
+
+def _is_valid_approval_section_body(body: str) -> bool:
+    """Valida que ## 8. Aprobación contenga solo firma de aprobación y notas > sin contrabando normativo."""
+    if AXIS_ROW_RE.search(body) or SECRET_LEAK_RE.search(body):
+        return False
+    for line in body.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(("|", "#")):
+            return False
+        if re.search(r"\b(?:Given|When|Then)\b", stripped):
+            return False
+        if _APPROVAL_FORBIDDEN_FIELD_RE.search(stripped):
+            return False
+        if stripped.startswith(">"):
+            continue
+        if _APPROVAL_BULLET_RE.match(line):
+            continue
+        return False
+    return True
+
+
+def _strip_proposal_approval_parts(proposal_text: str) -> str:
+    """Normaliza únicamente el estado de aprobación y la sección ## 8. Aprobación."""
+    norm = proposal_text.replace("\r\n", "\n")
+    norm = re.sub(
+        r"\bEstado:\s*(?:DRAFT|CLARIFYING|APPROVED)\b",
+        "Estado: <STATUS>",
+        norm,
+        count=1,
+    )
+    norm = _APPROVAL_SECTION_RE.sub(r"\1<APPROVAL>\n", norm, count=1)
+    return norm.strip()
+
+
+def _is_proposal_only_approval_change(
+    repo_root: Path,
+    proposal_rel: str,
+    base: str,
+    head: str,
+) -> bool:
+    """Devuelve True solo si el diff en proposal.md es aprobación Paso 6 (DRAFT|CLARIFYING -> APPROVED + ## 8)."""
+    before_ref = base or "HEAD"
+    try:
+        before_res = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{before_ref}:{proposal_rel}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+        if before_res.returncode != 0:
+            return False
+        before_text = before_res.stdout
+
+        if base:
+            after_res = subprocess.run(
+                ["git", "-C", str(repo_root), "show", f"{head}:{proposal_rel}"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                check=False,
+            )
+            if after_res.returncode != 0:
+                return False
+            after_text = after_res.stdout
+        else:
+            prop_path = repo_root / proposal_rel
+            if not prop_path.is_file():
+                return False
+            after_text = rsdd_check.read(prop_path)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+    before_m = rsdd_check.STATUS.search(before_text)
+    after_m = rsdd_check.STATUS.search(after_text)
+    before_status = before_m.group(1) if before_m else ""
+    after_status = after_m.group(1) if after_m else ""
+    if before_status not in ("DRAFT", "CLARIFYING") or after_status != "APPROVED":
+        return False
+
+    approval_m = _APPROVAL_SECTION_RE.search(after_text.replace("\r\n", "\n"))
+    if approval_m and not _is_valid_approval_section_body(approval_m.group(2)):
+        return False
+
+    return _strip_proposal_approval_parts(before_text) == _strip_proposal_approval_parts(after_text)
+
+
 def check_diff_scope(
     spec_dir: Path,
     change_id: str,
@@ -2418,6 +2688,7 @@ def check_diff_scope(
     files: list[str] | None = None,
     allow_spec_drift: bool = False,
     allow_state_sync: bool = True,
+    allow_approval_transition: bool = True,
 ) -> dict[str, object]:
     """Verifica determinísticamente si los archivos tocados respetan scope y solo lectura."""
     manifest = export_change_manifest(spec_dir, change_id)
@@ -2475,7 +2746,12 @@ def check_diff_scope(
         state_rel = (spec_dir / "STATE.md").resolve().relative_to(repo_root.resolve()).as_posix()
     except ValueError:
         state_rel = "spec/STATE.md"
+    try:
+        proposal_rel = (spec_dir / "changes" / change_id / "proposal.md").resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        proposal_rel = f"spec/changes/{change_id}/proposal.md"
     state_synced_cache: bool | None = None
+    proposal_approval_cache: bool | None = None
 
     violations: list[dict[str, str]] = []
     for fpath in checked_files:
@@ -2494,6 +2770,13 @@ def check_diff_scope(
             })
             continue
         if not allow_spec_drift and _is_spec_drift_path(fpath, change_id):
+            if allow_approval_transition and fpath == proposal_rel:
+                if proposal_approval_cache is None:
+                    proposal_approval_cache = _is_proposal_only_approval_change(
+                        repo_root, proposal_rel, base, head
+                    )
+                if proposal_approval_cache:
+                    continue
             violations.append({
                 "code": "SPEC-DRIFT-DURING-BUILD",
                 "file": fpath,
@@ -2505,6 +2788,13 @@ def check_diff_scope(
                 if state_synced_cache is None:
                     state_synced_cache = _is_state_only_sync_change(repo_root, spec_dir, state_rel)
                 if state_synced_cache:
+                    continue
+            if allow_approval_transition and fpath == proposal_rel:
+                if proposal_approval_cache is None:
+                    proposal_approval_cache = _is_proposal_only_approval_change(
+                        repo_root, proposal_rel, base, head
+                    )
+                if proposal_approval_cache:
                     continue
             violations.append({
                 "code": "OUT-OF-SCOPE",

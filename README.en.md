@@ -15,7 +15,7 @@ a data migration or public contract does.
 The specification is the primary artifact. Code is derived from it and verified
 against it. State lives in versioned files inside the repository, not in chat.
 
-Status: `v1.13.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
+Status: `v1.15.0` — Stable (`Core`, `Runtime-Compliant` contracts, deterministic
 engine, concurrency, metrics, IDE adapters, `rsdd lint`/`review`, executable
 example [`examples/todo-api/`](examples/todo-api/), and PyPI packaging).
 
@@ -94,10 +94,13 @@ Linux/macOS (bash):
 ./scripts/init-rsdd.sh /path/to/your-project standard
 ```
 
-Or using the optional zero-dependency CLI (`packs/toolkit/`):
+Or install the zero-dependency CLI (`rsdd-cli`, Python 3.10–3.14):
 
 ```bash
-python packs/toolkit/cli/rsdd.py init --target /path/to/your-project --profile full --pack delivery --adapter all
+pip install rsdd-cli
+# or directly from a reproducible GitHub release tag:
+pip install "rsdd-cli @ git+https://github.com/bobyvalley/rsdd.git@v1.15.0"
+python -m rsdd init --target /path/to/your-project --profile full --pack delivery --adapter agents-skills
 ```
 
 ### Validate structure & links

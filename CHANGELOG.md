@@ -10,6 +10,60 @@ Todos los cambios relevantes de R-SDD se documentan aquí. El formato sigue
 
 - Nada todavía.
 
+## [1.15.0] — 2027-01-02
+
+### Añadido
+
+- **Respeto a `.gitignore` en `--check-links` y `rsdd lint` (`VER-R16`)**:
+  `scripts/rsdd_check.py` incorpora `iter_project_files()` (usando
+  `git ls-files --cached --others --exclude-standard` dentro de repos Git y
+  recorrido `os.walk` con soporte de `.gitignore` fuera de Git), evitando falsos
+  positivos por archivos de terceros o volúmenes locales ignorados (`data/`,
+  `.venv/`, `node_modules/`, etc.) tanto en `rsdd check --check-links` como en
+  `rsdd lint --root`.
+- **Metadato opcional `Perfil modelo` (`model_tier`) en `tasks.md` y
+  `change export` (`VER-R16`)**: las tareas en `tasks.md` pueden declarar
+  opcionalmente `Perfil modelo: architect | executor`, exportado como
+  `"model_tier"` en `change-manifest.v1` (`schema_version: "1.2"`,
+  retrocompatible) para flujos multi-modelo.
+- **Detección Docker/Compose y `pip-audit` en `rsdd detect` + regla
+  `DOCKER-UNPINNED-IMAGE` en `rsdd lint` (`VER-R16`)**: `rsdd detect` detecta
+  stacks `docker` (`docker-compose*.yml`, `compose*.yml`, `Dockerfile`), sugiere
+  `docker compose [--env-file .env.example] config -q`, `trivy config .` y
+  `pip-audit` en proyectos Python; `rsdd lint` reporta `DOCKER-UNPINNED-IMAGE`
+  (`MEDIUM`, en `infra_findings` e integrado en el trinquete `--baseline`) ante
+  imágenes `:latest` o sin tag en Compose/Dockerfile.
+- **Classifier Python 3.14 y guía de instalación por tag GitHub**:
+  `pyproject.toml` declara soporte explícito para Python 3.14 y `README.md`,
+  `README.en.md` y `docs/16-publicacion-pypi.md` documentan la instalación
+  fallback desde tag de GitHub (`git+https://github.com/bobyvalley/rsdd.git@vX.Y.Z`).
+
+### Corregido
+
+- **Autonumeración inteligente en `rsdd change new` (`VER-R16`)**: si el slug
+  recibido ya comienza por `NNN-` coincidiendo con el siguiente consecutivo, se
+  normaliza sin duplicar el prefijo (`008-slug` en lugar de `008-008-slug`); si
+  el prefijo numérico no coincide con el consecutivo, falla con mensaje claro.
+- **Parser tolerante de `Padre (opcional)` en `rsdd_check.py` (`VER-R16`)**:
+  `parse_proposal_parent()` acepta valores negativos con nota explicativa como
+  `Ninguno (cambio raíz)`, `None (standalone)` o `N/A — independiente` y
+  soporta identificadores entre backticks acompañados de paréntesis aclaratorio.
+- **Sellado garantizado de `Estado final del cambio: MERGED` en
+  `rsdd change archive` (`VER-R16`)**: si `log.md` omite la línea
+  `Estado final del cambio:` o la envuelve en negrita Markdown, `archive_change`
+  la normaliza o añade automáticamente antes de archivar para que
+  `rsdd conformance` siempre pase tras el archivo.
+- **Transición de aprobación Paso 6 en `rsdd review check-scope` (`VER-R16`)**:
+  `check_diff_scope` tolera cambios en `proposal.md` que modifiquen
+  exclusivamente `Estado: DRAFT|CLARIFYING -> APPROVED` y `## 8. Aprobación`
+  (desactivable con `--strict-proposal`), manteniendo el bloqueo
+  `SPEC-DRIFT-DURING-BUILD` ante cualquier alteración normativa o degradación de
+  estado y respetando `CONTRACT-READONLY`.
+- **Coherencia documental greenfield y adaptadores IDE**: alineados `README.md`
+  y `docs/09-adopcion.md` con `_is_greenfield_with_active_deltas` y aclarada en
+  `packs/toolkit/adapters/README.md` la convivencia entre `.agent/skills/rsdd/`
+  (legacy) y `.agents/skills/rsdd-*/` (`agentskills.io`).
+
 ## [1.14.1] — 2026-12-29
 
 ### Corregido

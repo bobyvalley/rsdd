@@ -23,7 +23,7 @@ Este repositorio contiene:
 - un **ejemplo mínimo completo** en [`/examples/minimal`](examples/minimal/) y un **ejemplo ejecutable con código y tests reales** en [`/examples/todo-api`](examples/todo-api/);
 - **scripts** de inicialización y un **validador determinista** en [`/scripts`](scripts/).
 
-Estado: `v1.13.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
+Estado: `v1.15.0` — estable (`Core`, contratos `Runtime-Compliant`, motor
 determinista, concurrencia, métricas, adaptadores IDE, `rsdd lint`/`review`,
 ejemplo ejecutable `examples/todo-api/` y empaquetado PyPI). La metodología
 evoluciona bajo SemVer (`ADR-0003`) y los cambios se tramitan como cambios
@@ -171,12 +171,26 @@ Perfiles disponibles:
 Después de inicializar:
 
 1. Rellena `spec/CONSTITUTION.md`, `spec/PROJECT.md`, `spec/STATE.md` y `AGENTS.md`.
-2. Identifica los dominios y crea una spec viva vacía por dominio.
+2. Identifica los dominios en `PROJECT.md`. En proyectos nuevos (*greenfield*),
+   no hace falta crear archivos `spec/specs/<dominio>/spec.md` vacíos: define los
+   primeros requisitos como deltas `ADDED` en el Cambio `001`, y `rsdd change archive`
+   creará automáticamente las specs vivas limpias al cerrar (si prefieres crear una
+   spec viva directamente, incluye al menos un requisito `### [DOM-R01]` con
+   `Given/When/Then`).
 3. Clasifica el primer trabajo con la tabla de riesgo.
 4. Ejecuta el primer cambio Nivel 2: **esqueleto andante**, puertas deterministas
    en CI, un flujo desplegable y `evidence.md` para el cierre.
 
 Guía de adopción: [`docs/09-adopcion.md`](docs/09-adopcion.md).
+
+### Instalar la CLI (`rsdd-cli`, opcional)
+
+```bash
+pip install rsdd-cli
+# o desde tag de GitHub (fallback reproducible / Python 3.14):
+pip install "rsdd-cli @ git+https://github.com/bobyvalley/rsdd.git@v1.15.0"
+python -m rsdd --version
+```
 
 ### Validar la estructura
 
@@ -321,6 +335,16 @@ Plantillas, documentación en inglés y packs opcionales:
   `*Tests.java`, `@Test` vacíos) y `rsdd detect` (`mvn verify`, ArchUnit,
   linters JVM, `mvn` vs `./mvnw`), validación *greenfield* en
   `rsdd_check.py --strict` y smoke test de wheel en CI.
+- `v1.14.0` / `v1.14.1` — Fusión limpia de dominios nuevos en `change archive`,
+  expansión `-uall` y `STATE.md` sincronizado en `review check-scope`, huella
+  real de working tree en `review pack` y soporte multilínea con comillas
+  invertidas en `proposal.md`.
+- `v1.15.0` — Respeto a `.gitignore` en `--check-links` y `rsdd lint`,
+  detección/lint Docker (`DOCKER-UNPINNED-IMAGE`, `docker compose`, `trivy`,
+  `pip-audit`), `Perfil modelo` (`model_tier`) en `tasks.md`/`change export`,
+  normalización de prefijo `NNN-` en `change new`, parser tolerante de
+  `Padre: Ninguno (...)`, sellado garantizado `MERGED` en `change archive` y
+  tolerancia de aprobación Paso 6 en `review check-scope`.
 - Los cambios de método se proponen como cambios R-SDD en `spec/changes/` y se
   registran en [`CHANGELOG.md`](CHANGELOG.md).
 

@@ -12,7 +12,10 @@ los escenarios, las tareas, la evidencia, la sincronizacion y las preguntas abie
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import os
 import re
+import subprocess
 import sys
 from collections import deque
 from pathlib import Path
@@ -33,6 +36,11 @@ FENCED_CODE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]+`")
 MD_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 IGNORED_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__"}
+NO_PARENT_PREFIX_RE = re.compile(
+    r"^(?:ninguno|ninguna|none|n/a|na)(?:\s*$|\s*[\(\.,;:—–]|\s+)",
+    re.IGNORECASE,
+)
+BACKTICK_ID_WITH_NOTE_RE = re.compile(r"^`([^`]+)`(?:\s*\([^)]*\))?\.?$")
 EVIDENCE_HEADINGS = (
     "Identidad del cambio",
     "Candidato congelado",
@@ -118,8 +126,15 @@ def parse_proposal_parent(text: str) -> str | None:
     m = re.search(r"^\s*(?:-\s*)?(?:Padre|Parent|parent)(?:\s*\(opcional\))?:\s*([^\n|]+)", text, re.MULTILINE)
     if not m:
         return None
-    raw = m.group(1).strip().strip("` .")
-    if not raw or raw.startswith("[") or _is_placeholder_value(raw):
+    captured = m.group(1).strip()
+    bt_match = BACKTICK_ID_WITH_NOTE_RE.match(captured)
+    raw = bt_match.group(1).strip() if bt_match else captured.strip("` .")
+    if (
+        not raw
+        or raw.startswith("[")
+        or _is_placeholder_value(raw)
+        or NO_PARENT_PREFIX_RE.match(raw)
+    ):
         return None
     return raw
 
@@ -609,10 +624,147 @@ def check_archive(spec_dir: Path, report: Report) -> None:
             )
 
 
-def check_markdown_links(root: Path, report: Report) -> None:
-    for md_file in sorted(root.rglob("*.md")):
-        if any(part in IGNORED_DIRS for part in md_file.parts):
+def _load_gitignore_patterns(root: Path) -> list[tuple[str, bool, bool]]:
+    """Lee patrones simples de .gitignore en root como respaldo fuera de repos Git.
+
+    Devuelve tuplas (pattern, dir_only, anchored).
+    """
+    gi = root / ".gitignore"
+    if not gi.is_file():
+        return []
+    patterns: list[tuple[str, bool, bool]] = []
+    try:
+        lines = gi.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or line.startswith("!"):
             continue
+        dir_only = line.endswith("/")
+        if dir_only:
+            line = line.rstrip("/")
+        anchored = line.startswith("/")
+        if anchored:
+            line = line.lstrip("/")
+        if line:
+            patterns.append((line, dir_only, anchored))
+    return patterns
+
+
+def _matches_gitignore_fallback(
+    rel_posix: str,
+    is_dir: bool,
+    patterns: list[tuple[str, bool, bool]],
+) -> bool:
+    parts = rel_posix.split("/")
+    for pat, dir_only, anchored in patterns:
+        if dir_only and not is_dir:
+            if anchored or "/" in pat:
+                if any(
+                    fnmatch.fnmatch("/".join(parts[:i]), pat)
+                    for i in range(1, len(parts))
+                ):
+                    return True
+            elif any(fnmatch.fnmatch(part, pat) for part in parts[:-1]):
+                return True
+            continue
+        if anchored or "/" in pat:
+            if fnmatch.fnmatch(rel_posix, pat) or rel_posix.startswith(pat + "/"):
+                return True
+        else:
+            if any(fnmatch.fnmatch(part, pat) for part in parts):
+                return True
+    return False
+
+
+def iter_project_files(
+    root: Path,
+    *,
+    suffix: str | None = None,
+    skip_dirs: set[str] | None = None,
+) -> list[Path]:
+    """Itera archivos relevantes del proyecto respetando .gitignore y skip_dirs."""
+    effective_skip = set(IGNORED_DIRS)
+    if skip_dirs:
+        effective_skip.update(skip_dirs)
+
+    root_resolved = root.resolve()
+    try:
+        in_git = subprocess.run(
+            ["git", "-C", str(root_resolved), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            check=False,
+        )
+        if in_git.returncode == 0 and in_git.stdout.strip().lower() == "true":
+            ls_res = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(root_resolved),
+                    "-c",
+                    "core.quotepath=false",
+                    "ls-files",
+                    "-z",
+                    "--cached",
+                    "--others",
+                    "--exclude-standard",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                check=False,
+            )
+            if ls_res.returncode == 0:
+                files: list[Path] = []
+                for rel in sorted({p for p in ls_res.stdout.split("\0") if p}):
+                    rel_posix = rel.replace("\\", "/")
+                    if suffix and not rel_posix.endswith(suffix):
+                        continue
+                    rel_parts = rel_posix.split("/")
+                    if any(part in effective_skip for part in rel_parts[:-1]):
+                        continue
+                    candidate = root_resolved / rel_posix
+                    if candidate.is_file():
+                        files.append(candidate)
+                return files
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    gi_patterns = _load_gitignore_patterns(root_resolved)
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root_resolved):
+        curr_dir = Path(dirpath)
+        kept_dirs: list[str] = []
+        for dname in sorted(dirnames):
+            if dname in effective_skip:
+                continue
+            rel_d = (curr_dir / dname).relative_to(root_resolved).as_posix()
+            if gi_patterns and _matches_gitignore_fallback(rel_d, True, gi_patterns):
+                continue
+            kept_dirs.append(dname)
+        dirnames[:] = kept_dirs
+
+        for fname in sorted(filenames):
+            if suffix and not fname.endswith(suffix):
+                continue
+            fpath = curr_dir / fname
+            rel_f = fpath.relative_to(root_resolved).as_posix()
+            if gi_patterns and _matches_gitignore_fallback(rel_f, False, gi_patterns):
+                continue
+            found.append(fpath)
+    return found
+
+
+def check_markdown_links(root: Path, report: Report) -> None:
+    root_resolved = root.resolve()
+    for md_file in iter_project_files(root_resolved, suffix=".md", skip_dirs=IGNORED_DIRS):
         cleaned = FENCED_CODE.sub("", read(md_file))
         cleaned = INLINE_CODE.sub("", cleaned)
         for target in MD_LINK.findall(cleaned):
@@ -624,11 +776,11 @@ def check_markdown_links(root: Path, report: Report) -> None:
             if not path_part:
                 continue
             if path_part.startswith("/"):
-                resolved = (root / path_part.lstrip("/")).resolve()
+                resolved = (root_resolved / path_part.lstrip("/")).resolve()
             else:
                 resolved = (md_file.parent / path_part).resolve()
             if not resolved.exists():
-                rel = md_file.relative_to(root)
+                rel = md_file.relative_to(root_resolved)
                 report.error(f"Enlace roto en {rel}: '{target}'")
 
 

@@ -23,7 +23,12 @@ El resto se activa cuando el riesgo lo pida.
 - [ ] Escribir `PROJECT.md` y `CONSTITUTION.md` (corta, separando obligatorio y
       recomendado).
 - [ ] Crear `STATE.md` y `AGENTS.md`.
-- [ ] Identificar dominios y crear sus specs vivas vacías con propósito.
+- [ ] Identificar los dominios en `PROJECT.md`. En proyectos *greenfield*, no
+      crees archivos `spec/specs/<dominio>/spec.md` vacíos (fallarían en
+      `rsdd check --strict`): declara los requisitos iniciales como deltas
+      `ADDED` en el Cambio `001` y `rsdd change archive` generará las specs
+      vivas limpias al cerrar (o bien crea cada spec viva ya con al menos un
+      `### [DOM-R01]` y su `Given/When/Then`).
 - [ ] Clasificar el primer trabajo con los ejes A–E.
 - [ ] Ejecutar el primer cambio Nivel 2: **esqueleto andante**, puertas
       deterministas en CI y `evidence.md` completo.

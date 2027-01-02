@@ -16,6 +16,15 @@ pip install rsdd-cli
 rsdd --version
 ```
 
+Instalación directa desde un tag reproducible de GitHub (útil antes de
+publicar en PyPI o para pinear versión exacta en `pyproject.toml`, compatible
+con Python 3.10–3.14):
+
+```bash
+pip install "rsdd-cli @ git+https://github.com/bobyvalley/rsdd.git@v1.15.0"
+python -m rsdd --version
+```
+
 Instalación directa desde el repositorio local o clonado:
 
 ```bash
